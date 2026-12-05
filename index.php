@@ -40,7 +40,18 @@ $allowedTables = [
     'usp_items',
 ];
 
-// AJAX JSON endpoint for Drag & Drop reordering
+$defaultSections = [
+    ['section_key' => 'banners', 'section_label' => 'Home Screen Banners', 'sort_order' => 1],
+    ['section_key' => 'curated_sections', 'section_label' => 'Curated Shopify Collections', 'sort_order' => 2],
+    ['section_key' => 'collection_list', 'section_label' => '1. Collection List', 'sort_order' => 3],
+    ['section_key' => 'multicolumn_items', 'section_label' => '2. Multicolumn', 'sort_order' => 4],
+    ['section_key' => 'featured_products', 'section_label' => '3. Featured Product', 'sort_order' => 5],
+    ['section_key' => 'shop_by_brand', 'section_label' => '4. Shop by Brand', 'sort_order' => 6],
+    ['section_key' => 'testimonials', 'section_label' => '5. Testimonial', 'sort_order' => 7],
+    ['section_key' => 'usp_items', 'section_label' => '6. USP Section', 'sort_order' => 8],
+];
+
+// AJAX: Reorder items inside a section
 if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'reorder')) {
     header('Content-Type: application/json');
     $table = $_POST['table'] ?? '';
@@ -52,6 +63,22 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') ==
     $stmt = $pdo->prepare("UPDATE {$table} SET sort_order = :ord WHERE id = :id");
     foreach (array_values($ids) as $idx => $id) {
         $stmt->execute([':ord' => $idx + 1, ':id' => (int)$id]);
+    }
+    echo json_encode(['ok' => true]);
+    exit;
+}
+
+// AJAX: Reorder entire page sections
+if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'reorder_sections')) {
+    header('Content-Type: application/json');
+    $keys = json_decode($_POST['keys'] ?? '[]', true);
+    if (!is_array($keys)) {
+        echo json_encode(['ok' => false]);
+        exit;
+    }
+    $stmt = $pdo->prepare("UPDATE page_sections SET sort_order = :ord WHERE section_key = :k");
+    foreach (array_values($keys) as $idx => $key) {
+        $stmt->execute([':ord' => $idx + 1, ':k' => (string)$key]);
     }
     echo json_encode(['ok' => true]);
     exit;
@@ -192,14 +219,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $config = $pdo->query("SELECT * FROM app_config WHERE id = 1")->fetch() ?: [];
-$banners = $pdo->query("SELECT * FROM banners ORDER BY sort_order ASC, id ASC")->fetchAll();
-$curated = $pdo->query("SELECT * FROM curated_sections ORDER BY sort_order ASC, id ASC")->fetchAll();
-$collectionList = $pdo->query("SELECT * FROM collection_list ORDER BY sort_order ASC, id ASC")->fetchAll();
-$multicolumnItems = $pdo->query("SELECT * FROM multicolumn_items ORDER BY sort_order ASC, id ASC")->fetchAll();
-$featuredProducts = $pdo->query("SELECT * FROM featured_products ORDER BY sort_order ASC, id ASC")->fetchAll();
-$brands = $pdo->query("SELECT * FROM shop_by_brand ORDER BY sort_order ASC, id ASC")->fetchAll();
-$testimonials = $pdo->query("SELECT * FROM testimonials ORDER BY sort_order ASC, id ASC")->fetchAll();
-$uspItems = $pdo->query("SELECT * FROM usp_items ORDER BY sort_order ASC, id ASC")->fetchAll();
+
+try {
+    $orderedSections = $pdo->query("SELECT * FROM page_sections ORDER BY sort_order ASC")->fetchAll();
+    if (empty($orderedSections)) {
+        $orderedSections = $defaultSections;
+    }
+} catch (Throwable $e) {
+    $orderedSections = $defaultSections;
+}
+
+$safeRows = function (string $table) use ($pdo): array {
+    try {
+        return $pdo->query("SELECT * FROM {$table} ORDER BY sort_order ASC, id ASC")->fetchAll();
+    } catch (Throwable $e) {
+        return [];
+    }
+};
+
+$banners = $safeRows('banners');
+$curated = $safeRows('curated_sections');
+$collectionList = $safeRows('collection_list');
+$multicolumnItems = $safeRows('multicolumn_items');
+$featuredProducts = $safeRows('featured_products');
+$brands = $safeRows('shop_by_brand');
+$testimonials = $safeRows('testimonials');
+$uspItems = $safeRows('usp_items');
 
 $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 ?>
@@ -323,6 +368,13 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     cursor: grabbing;
     color: var(--accent);
   }
+  .section-drag-handle {
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    color: #374151;
+    padding: 4px 8px;
+  }
   .thumb-img {
     width: 46px;
     height: 46px;
@@ -343,7 +395,6 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 
 <div class="container-fluid">
   <div class="row">
-    <!-- Left Sidebar -->
     <aside class="col-md-3 col-lg-2 sidebar p-3">
       <div class="d-flex align-items-center gap-2 mb-4 px-2">
         <div class="rounded-3 d-flex align-items-center justify-content-center text-white" style="width:34px;height:34px;background:var(--accent);">
@@ -359,17 +410,17 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <nav class="nav flex-column mb-3">
         <a class="nav-link" href="#sec-config"><i class="bi bi-sliders"></i> App Config & Popup</a>
         <a class="nav-link" href="#sec-banners"><i class="bi bi-images"></i> Hero Banners</a>
-        <a class="nav-link" href="#sec-curated"><i class="bi bi-stars"></i> Curated Collections</a>
+        <a class="nav-link" href="#sec-curated_sections"><i class="bi bi-stars"></i> Curated Collections</a>
       </nav>
 
       <div class="text-uppercase text-muted fw-bold px-2 mb-2" style="font-size:11px;letter-spacing:.6px;">Page Sections</div>
       <nav class="nav flex-column mb-4">
-        <a class="nav-link" href="#sec-collection-list"><i class="bi bi-grid"></i> 1. Collection List</a>
-        <a class="nav-link" href="#sec-multicolumn"><i class="bi bi-columns-gap"></i> 2. Multicolumn</a>
-        <a class="nav-link" href="#sec-featured-product"><i class="bi bi-box-seam"></i> 3. Featured Product</a>
-        <a class="nav-link" href="#sec-brands"><i class="bi bi-award"></i> 4. Shop by Brand</a>
+        <a class="nav-link" href="#sec-collection_list"><i class="bi bi-grid"></i> 1. Collection List</a>
+        <a class="nav-link" href="#sec-multicolumn_items"><i class="bi bi-columns-gap"></i> 2. Multicolumn</a>
+        <a class="nav-link" href="#sec-featured_products"><i class="bi bi-box-seam"></i> 3. Featured Product</a>
+        <a class="nav-link" href="#sec-shop_by_brand"><i class="bi bi-award"></i> 4. Shop by Brand</a>
         <a class="nav-link" href="#sec-testimonials"><i class="bi bi-chat-quote"></i> 5. Testimonial</a>
-        <a class="nav-link" href="#sec-usp"><i class="bi bi-shield-check"></i> 6. USP Section</a>
+        <a class="nav-link" href="#sec-usp_items"><i class="bi bi-shield-check"></i> 6. USP Section</a>
       </nav>
 
       <div class="border-top pt-3 px-2 d-grid gap-2">
@@ -382,12 +433,11 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       </div>
     </aside>
 
-    <!-- Main Dashboard Content -->
     <main class="col-md-9 col-lg-10 p-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
           <h4 class="fw-bold mb-1">Home Page Sections Dashboard</h4>
-          <div class="text-muted small">Drag <i class="bi bi-grip-vertical"></i> handles to reorder sections just like Shopify Theme Editor.</div>
+          <div class="text-muted small">Drag <i class="bi bi-arrows-move"></i> to reorder sections, and <i class="bi bi-grip-vertical"></i> to reorder items inside any section.</div>
         </div>
         <div id="orderSaveBadge" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
           <i class="bi bi-check-circle"></i> Order Synced
@@ -401,7 +451,6 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
       <?php endif; ?>
 
-      <!-- Quick Stats Row -->
       <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">
           <div class="stat-pill">
@@ -477,314 +526,354 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
       </section>
 
-      <!-- HERO BANNERS -->
-      <section id="sec-banners" class="dash-card">
-        <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-images text-success me-1"></i> Home Screen Banners</div>
-          <span class="badge bg-light text-dark border">Drag rows to reorder</span>
-        </div>
-        <div class="card-body p-4">
-          <form method="POST" class="row g-2 mb-4">
-            <input type="hidden" name="action" value="add_banner">
-            <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="Banner Title" required></div>
-            <div class="col-md-4"><input type="text" name="image_url" class="form-control" placeholder="Image URL" required></div>
-            <div class="col-md-2">
-              <select name="redirect_type" class="form-select">
-                <option value="collection">Collection</option>
-                <option value="product">Product</option>
-                <option value="url">URL</option>
-              </select>
-            </div>
-            <div class="col-md-2"><input type="text" name="redirect_value" class="form-control" placeholder="Handle / URL"></div>
-            <div class="col-md-1 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
-          </form>
+      <!-- DRAGGABLE PAGE SECTIONS CONTAINER -->
+      <div id="pageSectionsContainer">
+        <?php foreach ($orderedSections as $secMeta): ?>
+          <?php $secKey = $secMeta['section_key']; ?>
 
-          <div class="sortable-list" data-table="banners">
-            <?php foreach ($banners as $b): ?>
-              <div class="sortable-row" data-id="<?= (int)$b['id'] ?>">
-                <div class="d-flex align-items-center gap-3">
-                  <span class="drag-handle" title="Drag to reorder"><i class="bi bi-grip-vertical"></i></span>
-                  <img class="thumb-img" src="<?= htmlspecialchars($b['image_url']) ?>" alt="" onerror="this.style.display='none'">
-                  <div>
-                    <div class="fw-semibold"><?= htmlspecialchars($b['title']) ?></div>
-                    <small class="text-muted"><?= htmlspecialchars($b['redirect_type']) ?>: <?= htmlspecialchars($b['redirect_value']) ?></small>
-                  </div>
+          <?php if ($secKey === 'banners'): ?>
+            <section id="sec-banners" data-section-key="banners" class="dash-card">
+              <div class="dash-card-header">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
+                  <div class="fw-bold"><i class="bi bi-images text-success me-1"></i> Home Screen Banners</div>
                 </div>
-                <form method="POST" class="m-0">
-                  <input type="hidden" name="action" value="delete_item">
-                  <input type="hidden" name="table" value="banners">
-                  <input type="hidden" name="id" value="<?= (int)$b['id'] ?>">
-                  <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                </form>
+                <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </section>
-
-      <!-- CURATED SECTIONS -->
-      <section id="sec-curated" class="dash-card">
-        <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-stars text-success me-1"></i> Curated Shopify Collections</div>
-          <span class="badge bg-light text-dark border">Drag rows to reorder</span>
-        </div>
-        <div class="card-body p-4">
-          <form method="POST" class="row g-2 mb-4">
-            <input type="hidden" name="action" value="add_curated">
-            <div class="col-md-4"><input type="text" name="section_title" class="form-control" placeholder="Section Title (e.g. Summer Deals)" required></div>
-            <div class="col-md-4"><input type="text" name="shopify_collection_handle" class="form-control" placeholder="Shopify Collection Handle" required></div>
-            <div class="col-md-2"><input type="text" name="badge_text" class="form-control" placeholder="Badge (e.g. HOT)"></div>
-            <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add Section</button></div>
-          </form>
-
-          <div class="sortable-list" data-table="curated_sections">
-            <?php foreach ($curated as $c): ?>
-              <div class="sortable-row" data-id="<?= (int)$c['id'] ?>">
-                <div class="d-flex align-items-center gap-3">
-                  <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                  <div>
-                    <div class="fw-semibold"><?= htmlspecialchars($c['section_title']) ?> <span class="badge bg-success-subtle text-success ms-1"><?= htmlspecialchars($c['badge_text']) ?></span></div>
-                    <small class="text-muted">Handle: <code><?= htmlspecialchars($c['shopify_collection_handle']) ?></code></small>
+              <div class="card-body p-4">
+                <form method="POST" class="row g-2 mb-4">
+                  <input type="hidden" name="action" value="add_banner">
+                  <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="Banner Title" required></div>
+                  <div class="col-md-4"><input type="text" name="image_url" class="form-control" placeholder="Image URL" required></div>
+                  <div class="col-md-2">
+                    <select name="redirect_type" class="form-select">
+                      <option value="collection">Collection</option>
+                      <option value="product">Product</option>
+                      <option value="url">URL</option>
+                    </select>
                   </div>
-                </div>
-                <form method="POST" class="m-0">
-                  <input type="hidden" name="action" value="delete_item">
-                  <input type="hidden" name="table" value="curated_sections">
-                  <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
-                  <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                  <div class="col-md-2"><input type="text" name="redirect_value" class="form-control" placeholder="Handle / URL"></div>
+                  <div class="col-md-1 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
                 </form>
-              </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </section>
 
-      <!-- 1. COLLECTION LIST -->
-      <section id="sec-collection-list" class="dash-card">
-        <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-grid text-success me-1"></i> 1. Collection List</div>
-          <span class="badge bg-light text-dark border">Drag rows to reorder</span>
-        </div>
-        <div class="card-body p-4">
-          <form method="POST" class="row g-2 mb-4">
-            <input type="hidden" name="action" value="add_collection_item">
-            <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="Collection Title" required></div>
-            <div class="col-md-3"><input type="text" name="collection_handle" class="form-control" placeholder="Collection Handle" required></div>
-            <div class="col-md-4"><input type="text" name="image_url" class="form-control" placeholder="Image URL" required></div>
-            <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
-          </form>
-
-          <div class="sortable-list" data-table="collection_list">
-            <?php foreach ($collectionList as $item): ?>
-              <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
-                <div class="d-flex align-items-center gap-3">
-                  <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                  <img class="thumb-img" src="<?= htmlspecialchars($item['image_url']) ?>" alt="" onerror="this.style.display='none'">
-                  <div>
-                    <div class="fw-semibold"><?= htmlspecialchars($item['title']) ?></div>
-                    <small class="text-muted">Handle: <?= htmlspecialchars($item['collection_handle']) ?></small>
-                  </div>
+                <div class="sortable-list" data-table="banners">
+                  <?php foreach ($banners as $b): ?>
+                    <div class="sortable-row" data-id="<?= (int)$b['id'] ?>">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="drag-handle" title="Drag row"><i class="bi bi-grip-vertical"></i></span>
+                        <img class="thumb-img" src="<?= htmlspecialchars($b['image_url']) ?>" alt="" onerror="this.style.display='none'">
+                        <div>
+                          <div class="fw-semibold"><?= htmlspecialchars($b['title']) ?></div>
+                          <small class="text-muted"><?= htmlspecialchars($b['redirect_type']) ?>: <?= htmlspecialchars($b['redirect_value']) ?></small>
+                        </div>
+                      </div>
+                      <form method="POST" class="m-0">
+                        <input type="hidden" name="action" value="delete_item">
+                        <input type="hidden" name="table" value="banners">
+                        <input type="hidden" name="id" value="<?= (int)$b['id'] ?>">
+                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                      </form>
+                    </div>
+                  <?php endforeach; ?>
                 </div>
-                <form method="POST" class="m-0">
-                  <input type="hidden" name="action" value="delete_item">
-                  <input type="hidden" name="table" value="collection_list">
-                  <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                  <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                </form>
               </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </section>
+            </section>
+          <?php endif; ?>
 
-      <!-- 2. MULTICOLUMN -->
-      <section id="sec-multicolumn" class="dash-card">
-        <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-columns-gap text-success me-1"></i> 2. Multicolumn</div>
-          <span class="badge bg-light text-dark border">Drag rows to reorder</span>
-        </div>
-        <div class="card-body p-4">
-          <form method="POST" class="row g-2 mb-4">
-            <input type="hidden" name="action" value="add_multicolumn">
-            <div class="col-md-3"><input type="text" name="heading" class="form-control" placeholder="Column Heading" required></div>
-            <div class="col-md-3"><input type="text" name="description" class="form-control" placeholder="Short Description" required></div>
-            <div class="col-md-2"><input type="text" name="image_url" class="form-control" placeholder="Image URL" required></div>
-            <div class="col-md-2"><input type="text" name="link_url" class="form-control" placeholder="Link / Handle"></div>
-            <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
-          </form>
-
-          <div class="sortable-list" data-table="multicolumn_items">
-            <?php foreach ($multicolumnItems as $item): ?>
-              <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
-                <div class="d-flex align-items-center gap-3">
-                  <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                  <img class="thumb-img" src="<?= htmlspecialchars($item['image_url']) ?>" alt="" onerror="this.style.display='none'">
-                  <div>
-                    <div class="fw-semibold"><?= htmlspecialchars($item['heading']) ?></div>
-                    <small class="text-muted"><?= htmlspecialchars($item['description']) ?></small>
-                  </div>
+          <?php if ($secKey === 'curated_sections'): ?>
+            <section id="sec-curated_sections" data-section-key="curated_sections" class="dash-card">
+              <div class="dash-card-header">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
+                  <div class="fw-bold"><i class="bi bi-stars text-success me-1"></i> Curated Shopify Collections</div>
                 </div>
-                <form method="POST" class="m-0">
-                  <input type="hidden" name="action" value="delete_item">
-                  <input type="hidden" name="table" value="multicolumn_items">
-                  <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                  <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                </form>
+                <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </section>
+              <div class="card-body p-4">
+                <form method="POST" class="row g-2 mb-4">
+                  <input type="hidden" name="action" value="add_curated">
+                  <div class="col-md-4"><input type="text" name="section_title" class="form-control" placeholder="Section Title (e.g. Summer Deals)" required></div>
+                  <div class="col-md-4"><input type="text" name="shopify_collection_handle" class="form-control" placeholder="Shopify Collection Handle" required></div>
+                  <div class="col-md-2"><input type="text" name="badge_text" class="form-control" placeholder="Badge (e.g. HOT)"></div>
+                  <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add Section</button></div>
+                </form>
 
-      <!-- 3. FEATURED PRODUCT -->
-      <section id="sec-featured-product" class="dash-card">
-        <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-box-seam text-success me-1"></i> 3. Featured Product</div>
-          <span class="badge bg-light text-dark border">Drag rows to reorder</span>
-        </div>
-        <div class="card-body p-4">
-          <form method="POST" class="row g-2 mb-4">
-            <input type="hidden" name="action" value="add_featured_product">
-            <div class="col-md-4"><input type="text" name="product_handle" class="form-control" placeholder="Shopify Product Handle" required></div>
-            <div class="col-md-3"><input type="text" name="badge_text" class="form-control" placeholder="Badge (e.g. Best Seller)"></div>
-            <div class="col-md-3"><input type="text" name="custom_note" class="form-control" placeholder="Highlight Note"></div>
-            <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
-          </form>
-
-          <div class="sortable-list" data-table="featured_products">
-            <?php foreach ($featuredProducts as $item): ?>
-              <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
-                <div class="d-flex align-items-center gap-3">
-                  <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                  <div>
-                    <div class="fw-semibold"><code><?= htmlspecialchars($item['product_handle']) ?></code> <span class="badge bg-primary-subtle text-primary ms-1"><?= htmlspecialchars($item['badge_text']) ?></span></div>
-                    <small class="text-muted"><?= htmlspecialchars($item['custom_note']) ?></small>
-                  </div>
+                <div class="sortable-list" data-table="curated_sections">
+                  <?php foreach ($curated as $c): ?>
+                    <div class="sortable-row" data-id="<?= (int)$c['id'] ?>">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
+                        <div>
+                          <div class="fw-semibold"><?= htmlspecialchars($c['section_title']) ?> <span class="badge bg-success-subtle text-success ms-1"><?= htmlspecialchars($c['badge_text']) ?></span></div>
+                          <small class="text-muted">Handle: <code><?= htmlspecialchars($c['shopify_collection_handle']) ?></code></small>
+                        </div>
+                      </div>
+                      <form method="POST" class="m-0">
+                        <input type="hidden" name="action" value="delete_item">
+                        <input type="hidden" name="table" value="curated_sections">
+                        <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
+                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                      </form>
+                    </div>
+                  <?php endforeach; ?>
                 </div>
-                <form method="POST" class="m-0">
-                  <input type="hidden" name="action" value="delete_item">
-                  <input type="hidden" name="table" value="featured_products">
-                  <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                  <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                </form>
               </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </section>
+            </section>
+          <?php endif; ?>
 
-      <!-- 4. SHOP BY BRAND -->
-      <section id="sec-brands" class="dash-card">
-        <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-award text-success me-1"></i> 4. Shop by Brand</div>
-          <span class="badge bg-light text-dark border">Drag rows to reorder</span>
-        </div>
-        <div class="card-body p-4">
-          <form method="POST" class="row g-2 mb-4">
-            <input type="hidden" name="action" value="add_brand">
-            <div class="col-md-3"><input type="text" name="brand_name" class="form-control" placeholder="Brand Name (e.g. BOSCH)" required></div>
-            <div class="col-md-4"><input type="text" name="logo_url" class="form-control" placeholder="Brand Logo URL" required></div>
-            <div class="col-md-3"><input type="text" name="search_query" class="form-control" placeholder="Filter / Search Query" required></div>
-            <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
-          </form>
-
-          <div class="sortable-list" data-table="shop_by_brand">
-            <?php foreach ($brands as $item): ?>
-              <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
-                <div class="d-flex align-items-center gap-3">
-                  <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                  <img class="thumb-img" src="<?= htmlspecialchars($item['logo_url']) ?>" alt="" onerror="this.style.display='none'">
-                  <div>
-                    <div class="fw-semibold"><?= htmlspecialchars($item['brand_name']) ?></div>
-                    <small class="text-muted">Query: <?= htmlspecialchars($item['search_query']) ?></small>
-                  </div>
+          <?php if ($secKey === 'collection_list'): ?>
+            <section id="sec-collection_list" data-section-key="collection_list" class="dash-card">
+              <div class="dash-card-header">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
+                  <div class="fw-bold"><i class="bi bi-grid text-success me-1"></i> 1. Collection List</div>
                 </div>
-                <form method="POST" class="m-0">
-                  <input type="hidden" name="action" value="delete_item">
-                  <input type="hidden" name="table" value="shop_by_brand">
-                  <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                  <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                </form>
+                <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </section>
+              <div class="card-body p-4">
+                <form method="POST" class="row g-2 mb-4">
+                  <input type="hidden" name="action" value="add_collection_item">
+                  <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="Collection Title" required></div>
+                  <div class="col-md-3"><input type="text" name="collection_handle" class="form-control" placeholder="Collection Handle" required></div>
+                  <div class="col-md-4"><input type="text" name="image_url" class="form-control" placeholder="Image URL" required></div>
+                  <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
+                </form>
 
-      <!-- 5. TESTIMONIAL -->
-      <section id="sec-testimonials" class="dash-card">
-        <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-chat-quote text-success me-1"></i> 5. Testimonial</div>
-          <span class="badge bg-light text-dark border">Drag rows to reorder</span>
-        </div>
-        <div class="card-body p-4">
-          <form method="POST" class="row g-2 mb-4">
-            <input type="hidden" name="action" value="add_testimonial">
-            <div class="col-md-2"><input type="text" name="customer_name" class="form-control" placeholder="Customer Name" required></div>
-            <div class="col-md-2"><input type="text" name="location" class="form-control" placeholder="City / State"></div>
-            <div class="col-md-1"><input type="number" name="rating" class="form-control" min="1" max="5" value="5"></div>
-            <div class="col-md-5"><input type="text" name="review_text" class="form-control" placeholder="Customer review..." required></div>
-            <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
-          </form>
-
-          <div class="sortable-list" data-table="testimonials">
-            <?php foreach ($testimonials as $item): ?>
-              <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
-                <div class="d-flex align-items-center gap-3">
-                  <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                  <div>
-                    <div class="fw-semibold"><?= htmlspecialchars($item['customer_name']) ?> <small class="text-muted">• <?= htmlspecialchars($item['location']) ?></small> <span class="text-warning ms-1">★ <?= (int)$item['rating'] ?>/5</span></div>
-                    <small class="text-muted">"<?= htmlspecialchars($item['review_text']) ?>"</small>
-                  </div>
+                <div class="sortable-list" data-table="collection_list">
+                  <?php foreach ($collectionList as $item): ?>
+                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
+                        <img class="thumb-img" src="<?= htmlspecialchars($item['image_url']) ?>" alt="" onerror="this.style.display='none'">
+                        <div>
+                          <div class="fw-semibold"><?= htmlspecialchars($item['title']) ?></div>
+                          <small class="text-muted">Handle: <?= htmlspecialchars($item['collection_handle']) ?></small>
+                        </div>
+                      </div>
+                      <form method="POST" class="m-0">
+                        <input type="hidden" name="action" value="delete_item">
+                        <input type="hidden" name="table" value="collection_list">
+                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                      </form>
+                    </div>
+                  <?php endforeach; ?>
                 </div>
-                <form method="POST" class="m-0">
-                  <input type="hidden" name="action" value="delete_item">
-                  <input type="hidden" name="table" value="testimonials">
-                  <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                  <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                </form>
               </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </section>
+            </section>
+          <?php endif; ?>
 
-      <!-- 6. USP SECTION -->
-      <section id="sec-usp" class="dash-card">
-        <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-shield-check text-success me-1"></i> 6. USP Section</div>
-          <span class="badge bg-light text-dark border">Drag rows to reorder</span>
-        </div>
-        <div class="card-body p-4">
-          <form method="POST" class="row g-2 mb-4">
-            <input type="hidden" name="action" value="add_usp">
-            <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="USP Title (e.g. 100% Genuine)" required></div>
-            <div class="col-md-4"><input type="text" name="subtitle" class="form-control" placeholder="Subtitle (e.g. OEM Verified Parts)" required></div>
-            <div class="col-md-3"><input type="text" name="icon_name" class="form-control" placeholder="Icon key (e.g. verified, bolt)" value="verified"></div>
-            <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
-          </form>
-
-          <div class="sortable-list" data-table="usp_items">
-            <?php foreach ($uspItems as $item): ?>
-              <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
-                <div class="d-flex align-items-center gap-3">
-                  <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                  <div>
-                    <div class="fw-semibold"><?= htmlspecialchars($item['title']) ?> <span class="badge bg-light text-dark border ms-1"><?= htmlspecialchars($item['icon_name']) ?></span></div>
-                    <small class="text-muted"><?= htmlspecialchars($item['subtitle']) ?></small>
-                  </div>
+          <?php if ($secKey === 'multicolumn_items'): ?>
+            <section id="sec-multicolumn_items" data-section-key="multicolumn_items" class="dash-card">
+              <div class="dash-card-header">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
+                  <div class="fw-bold"><i class="bi bi-columns-gap text-success me-1"></i> 2. Multicolumn</div>
                 </div>
-                <form method="POST" class="m-0">
-                  <input type="hidden" name="action" value="delete_item">
-                  <input type="hidden" name="table" value="usp_items">
-                  <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                  <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                </form>
+                <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </section>
+              <div class="card-body p-4">
+                <form method="POST" class="row g-2 mb-4">
+                  <input type="hidden" name="action" value="add_multicolumn">
+                  <div class="col-md-3"><input type="text" name="heading" class="form-control" placeholder="Column Heading" required></div>
+                  <div class="col-md-3"><input type="text" name="description" class="form-control" placeholder="Short Description" required></div>
+                  <div class="col-md-2"><input type="text" name="image_url" class="form-control" placeholder="Image URL" required></div>
+                  <div class="col-md-2"><input type="text" name="link_url" class="form-control" placeholder="Link / Handle"></div>
+                  <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
+                </form>
+
+                <div class="sortable-list" data-table="multicolumn_items">
+                  <?php foreach ($multicolumnItems as $item): ?>
+                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
+                        <img class="thumb-img" src="<?= htmlspecialchars($item['image_url']) ?>" alt="" onerror="this.style.display='none'">
+                        <div>
+                          <div class="fw-semibold"><?= htmlspecialchars($item['heading']) ?></div>
+                          <small class="text-muted"><?= htmlspecialchars($item['description']) ?></small>
+                        </div>
+                      </div>
+                      <form method="POST" class="m-0">
+                        <input type="hidden" name="action" value="delete_item">
+                        <input type="hidden" name="table" value="multicolumn_items">
+                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                      </form>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+            </section>
+          <?php endif; ?>
+
+          <?php if ($secKey === 'featured_products'): ?>
+            <section id="sec-featured_products" data-section-key="featured_products" class="dash-card">
+              <div class="dash-card-header">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
+                  <div class="fw-bold"><i class="bi bi-box-seam text-success me-1"></i> 3. Featured Product</div>
+                </div>
+                <span class="badge bg-light text-dark border">Drag section or rows</span>
+              </div>
+              <div class="card-body p-4">
+                <form method="POST" class="row g-2 mb-4">
+                  <input type="hidden" name="action" value="add_featured_product">
+                  <div class="col-md-4"><input type="text" name="product_handle" class="form-control" placeholder="Shopify Product Handle" required></div>
+                  <div class="col-md-3"><input type="text" name="badge_text" class="form-control" placeholder="Badge (e.g. Best Seller)"></div>
+                  <div class="col-md-3"><input type="text" name="custom_note" class="form-control" placeholder="Highlight Note"></div>
+                  <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
+                </form>
+
+                <div class="sortable-list" data-table="featured_products">
+                  <?php foreach ($featuredProducts as $item): ?>
+                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
+                        <div>
+                          <div class="fw-semibold"><code><?= htmlspecialchars($item['product_handle']) ?></code> <span class="badge bg-primary-subtle text-primary ms-1"><?= htmlspecialchars($item['badge_text']) ?></span></div>
+                          <small class="text-muted"><?= htmlspecialchars($item['custom_note']) ?></small>
+                        </div>
+                      </div>
+                      <form method="POST" class="m-0">
+                        <input type="hidden" name="action" value="delete_item">
+                        <input type="hidden" name="table" value="featured_products">
+                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                      </form>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+            </section>
+          <?php endif; ?>
+
+          <?php if ($secKey === 'shop_by_brand'): ?>
+            <section id="sec-shop_by_brand" data-section-key="shop_by_brand" class="dash-card">
+              <div class="dash-card-header">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
+                  <div class="fw-bold"><i class="bi bi-award text-success me-1"></i> 4. Shop by Brand</div>
+                </div>
+                <span class="badge bg-light text-dark border">Drag section or rows</span>
+              </div>
+              <div class="card-body p-4">
+                <form method="POST" class="row g-2 mb-4">
+                  <input type="hidden" name="action" value="add_brand">
+                  <div class="col-md-3"><input type="text" name="brand_name" class="form-control" placeholder="Brand Name (e.g. BOSCH)" required></div>
+                  <div class="col-md-4"><input type="text" name="logo_url" class="form-control" placeholder="Brand Logo URL" required></div>
+                  <div class="col-md-3"><input type="text" name="search_query" class="form-control" placeholder="Filter / Search Query" required></div>
+                  <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
+                </form>
+
+                <div class="sortable-list" data-table="shop_by_brand">
+                  <?php foreach ($brands as $item): ?>
+                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
+                        <img class="thumb-img" src="<?= htmlspecialchars($item['logo_url']) ?>" alt="" onerror="this.style.display='none'">
+                        <div>
+                          <div class="fw-semibold"><?= htmlspecialchars($item['brand_name']) ?></div>
+                          <small class="text-muted">Query: <?= htmlspecialchars($item['search_query']) ?></small>
+                        </div>
+                      </div>
+                      <form method="POST" class="m-0">
+                        <input type="hidden" name="action" value="delete_item">
+                        <input type="hidden" name="table" value="shop_by_brand">
+                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                      </form>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+            </section>
+          <?php endif; ?>
+
+          <?php if ($secKey === 'testimonials'): ?>
+            <section id="sec-testimonials" data-section-key="testimonials" class="dash-card">
+              <div class="dash-card-header">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
+                  <div class="fw-bold"><i class="bi bi-chat-quote text-success me-1"></i> 5. Testimonial</div>
+                </div>
+                <span class="badge bg-light text-dark border">Drag section or rows</span>
+              </div>
+              <div class="card-body p-4">
+                <form method="POST" class="row g-2 mb-4">
+                  <input type="hidden" name="action" value="add_testimonial">
+                  <div class="col-md-2"><input type="text" name="customer_name" class="form-control" placeholder="Customer Name" required></div>
+                  <div class="col-md-2"><input type="text" name="location" class="form-control" placeholder="City / State"></div>
+                  <div class="col-md-1"><input type="number" name="rating" class="form-control" min="1" max="5" value="5"></div>
+                  <div class="col-md-5"><input type="text" name="review_text" class="form-control" placeholder="Customer review..." required></div>
+                  <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
+                </form>
+
+                <div class="sortable-list" data-table="testimonials">
+                  <?php foreach ($testimonials as $item): ?>
+                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
+                        <div>
+                          <div class="fw-semibold"><?= htmlspecialchars($item['customer_name']) ?> <small class="text-muted">• <?= htmlspecialchars($item['location']) ?></small> <span class="text-warning ms-1">★ <?= (int)$item['rating'] ?>/5</span></div>
+                          <small class="text-muted">"<?= htmlspecialchars($item['review_text']) ?>"</small>
+                        </div>
+                      </div>
+                      <form method="POST" class="m-0">
+                        <input type="hidden" name="action" value="delete_item">
+                        <input type="hidden" name="table" value="testimonials">
+                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                      </form>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+            </section>
+          <?php endif; ?>
+
+          <?php if ($secKey === 'usp_items'): ?>
+            <section id="sec-usp_items" data-section-key="usp_items" class="dash-card">
+              <div class="dash-card-header">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
+                  <div class="fw-bold"><i class="bi bi-shield-check text-success me-1"></i> 6. USP Section</div>
+                </div>
+                <span class="badge bg-light text-dark border">Drag section or rows</span>
+              </div>
+              <div class="card-body p-4">
+                <form method="POST" class="row g-2 mb-4">
+                  <input type="hidden" name="action" value="add_usp">
+                  <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="USP Title (e.g. 100% Genuine)" required></div>
+                  <div class="col-md-4"><input type="text" name="subtitle" class="form-control" placeholder="Subtitle (e.g. OEM Verified Parts)" required></div>
+                  <div class="col-md-3"><input type="text" name="icon_name" class="form-control" placeholder="Icon key (e.g. verified, bolt)" value="verified"></div>
+                  <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
+                </form>
+
+                <div class="sortable-list" data-table="usp_items">
+                  <?php foreach ($uspItems as $item): ?>
+                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
+                        <div>
+                          <div class="fw-semibold"><?= htmlspecialchars($item['title']) ?> <span class="badge bg-light text-dark border ms-1"><?= htmlspecialchars($item['icon_name']) ?></span></div>
+                          <small class="text-muted"><?= htmlspecialchars($item['subtitle']) ?></small>
+                        </div>
+                      </div>
+                      <form method="POST" class="m-0">
+                        <input type="hidden" name="action" value="delete_item">
+                        <input type="hidden" name="table" value="usp_items">
+                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                      </form>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+            </section>
+          <?php endif; ?>
+
+        <?php endforeach; ?>
+      </div>
     </main>
   </div>
 </div>
@@ -793,6 +882,44 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 <script>
 const statusBadge = document.getElementById('orderSaveBadge');
 
+function setBadge(cls, html) {
+  statusBadge.className = `badge ${cls} px-3 py-2 rounded-pill`;
+  statusBadge.innerHTML = html;
+}
+
+// Reorder entire sections
+const sectionsContainer = document.getElementById('pageSectionsContainer');
+if (sectionsContainer) {
+  new Sortable(sectionsContainer, {
+    handle: '.section-drag-handle',
+    animation: 180,
+    onEnd: async () => {
+      const keys = Array.from(sectionsContainer.querySelectorAll(':scope > section[data-section-key]'))
+        .map(sec => sec.dataset.sectionKey);
+      setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-arrow-repeat"></i> Saving Section Order...');
+
+      const formData = new URLSearchParams();
+      formData.append('ajax_action', 'reorder_sections');
+      formData.append('keys', JSON.stringify(keys));
+
+      try {
+        const res = await fetch('index.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: formData.toString()
+        });
+        const data = await res.json();
+        if (data.ok) {
+          setBadge('bg-success-subtle text-success border border-success-subtle', '<i class="bi bi-check-circle"></i> Section Order Saved');
+        }
+      } catch (err) {
+        setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Section Save Failed');
+      }
+    }
+  });
+}
+
+// Reorder rows inside each section
 document.querySelectorAll('.sortable-list').forEach((listEl) => {
   const tableName = listEl.dataset.table;
 
@@ -802,8 +929,7 @@ document.querySelectorAll('.sortable-list').forEach((listEl) => {
     ghostClass: 'bg-light',
     onEnd: async () => {
       const ids = Array.from(listEl.querySelectorAll('.sortable-row')).map(row => row.dataset.id);
-      statusBadge.className = 'badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2 rounded-pill';
-      statusBadge.innerHTML = '<i class="bi bi-arrow-repeat"></i> Saving Order...';
+      setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-arrow-repeat"></i> Saving Order...');
 
       const formData = new URLSearchParams();
       formData.append('ajax_action', 'reorder');
@@ -818,12 +944,10 @@ document.querySelectorAll('.sortable-list').forEach((listEl) => {
         });
         const data = await res.json();
         if (data.ok) {
-          statusBadge.className = 'badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill';
-          statusBadge.innerHTML = '<i class="bi bi-check-circle"></i> Order Saved';
+          setBadge('bg-success-subtle text-success border border-success-subtle', '<i class="bi bi-check-circle"></i> Order Saved');
         }
       } catch (err) {
-        statusBadge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill';
-        statusBadge.innerHTML = '<i class="bi bi-exclamation-triangle"></i> Order Save Failed';
+        setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Order Save Failed');
       }
     }
   });

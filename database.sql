@@ -12,6 +12,22 @@ CREATE TABLE IF NOT EXISTS app_config (
 
 INSERT IGNORE INTO app_config (id) VALUES (1);
 
+CREATE TABLE IF NOT EXISTS page_sections (
+    section_key VARCHAR(60) PRIMARY KEY,
+    section_label VARCHAR(120) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0
+);
+
+INSERT IGNORE INTO page_sections (section_key, section_label, sort_order) VALUES
+('banners', 'Home Screen Banners', 1),
+('curated_sections', 'Curated Shopify Collections', 2),
+('collection_list', '1. Collection List', 3),
+('multicolumn_items', '2. Multicolumn', 4),
+('featured_products', '3. Featured Product', 5),
+('shop_by_brand', '4. Shop by Brand', 6),
+('testimonials', '5. Testimonial', 7),
+('usp_items', '6. USP Section', 8);
+
 CREATE TABLE IF NOT EXISTS banners (
     id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(150) NOT NULL,
