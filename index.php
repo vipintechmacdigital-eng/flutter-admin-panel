@@ -67,7 +67,6 @@ $defaultPageRules = [
     ],
 ];
 
-// AJAX: Reorder items inside a section
 if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'reorder')) {
     header('Content-Type: application/json');
     $table = $_POST['table'] ?? '';
@@ -84,7 +83,6 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') ==
     exit;
 }
 
-// AJAX: Reorder entire page sections
 if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'reorder_sections')) {
     header('Content-Type: application/json');
     $keys = json_decode($_POST['keys'] ?? '[]', true);
@@ -373,7 +371,6 @@ $brands = $safeRows('shop_by_brand');
 $testimonials = $safeRows('testimonials');
 $uspItems = $safeRows('usp_items');
 
-// Collection & Product Page Dropdown State
 $selectedRulePageType = ($_GET['rule_page_type'] ?? $_POST['page_type'] ?? 'collection') === 'product' ? 'product' : 'collection';
 $customTargetPosted = trim($_POST['custom_target_handle'] ?? '');
 $selectedRuleTarget = $customTargetPosted !== ''
@@ -449,52 +446,63 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TECHMAC DIGITAL SOLUTIONS • Admin Dashboard</title>
+<title>TECHMAC DIGITAL SOLUTIONS • Admin Studio</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <style>
   :root {
-    --bg-app: #f4f5f7;
+    --bg-app: #f8fafc;
     --bg-card: #ffffff;
-    --text-main: #111827;
-    --text-muted: #6b7280;
+    --bg-subtle: #f1f5f9;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
     --accent: #246b53;
     --accent-hover: #1b523f;
-    --border: #e5e7eb;
+    --accent-soft: rgba(36, 107, 83, 0.10);
+    --border: #e2e8f0;
   }
   body {
     background: var(--bg-app);
     color: var(--text-main);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    letter-spacing: -0.01em;
   }
   .sidebar {
     position: sticky;
     top: 0;
     height: 100vh;
     overflow-y: auto;
-    background: #ffffff;
+    background: var(--bg-card);
     border-right: 1px solid var(--border);
   }
   .sidebar .nav-link {
-    color: #374151;
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 0.9rem;
+    color: #334155;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 0.88rem;
     font-weight: 500;
     display: flex;
     align-items: center;
-    gap: 9px;
-    margin-bottom: 2px;
+    gap: 10px;
+    margin-bottom: 3px;
+    transition: all 0.14s ease;
+  }
+  .sidebar .nav-link i {
+    color: #64748b;
+    font-size: 1rem;
   }
   .sidebar .nav-link:hover {
-    background: #edf6f2;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .sidebar .nav-link:hover i {
     color: var(--accent);
   }
   .brand-logo-wrap {
-    padding: 8px 6px 12px;
+    padding: 10px 8px 16px;
     border-bottom: 1px solid var(--border);
-    margin-bottom: 14px;
+    margin-bottom: 16px;
   }
   .brand-logo-img {
     max-height: 44px;
@@ -503,38 +511,73 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     object-fit: contain;
     display: block;
   }
+  .topbar {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px 22px;
+    margin-bottom: 22px;
+  }
   .dash-card {
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    margin-bottom: 20px;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    margin-bottom: 22px;
+    overflow: hidden;
   }
   .dash-card-header {
-    padding: 16px 20px;
+    padding: 16px 22px;
+    background: #ffffff;
     border-bottom: 1px solid var(--border);
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 12px;
+  }
+  .section-title-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+  }
+  .form-control, .form-select {
+    border-color: #cbd5e1;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 0.9rem;
+  }
+  .form-control:focus, .form-select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(36, 107, 83, 0.14);
   }
   .btn-shopify {
     background: var(--accent);
     color: #fff;
     border: none;
-    border-radius: 9px;
+    border-radius: 10px;
     font-weight: 600;
-    padding: 8px 16px;
-    transition: 0.15s ease;
+    padding: 9px 16px;
+    font-size: 0.88rem;
+    transition: all 0.15s ease;
   }
   .btn-shopify:hover {
     background: var(--accent-hover);
     color: #fff;
+    transform: translateY(-1px);
   }
   .btn-outline-accent {
     color: var(--accent);
     border-color: var(--accent);
+    border-radius: 10px;
+    font-weight: 600;
   }
   .btn-outline-accent:hover {
     background: var(--accent);
@@ -545,55 +588,60 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     color: var(--accent) !important;
   }
   .btn-edit-soft {
-    background: #eff6ff;
-    color: #1d4ed8;
-    border: 1px solid #bfdbfe;
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
     border-radius: 8px;
-    padding: 5px 11px;
-    font-size: 0.82rem;
+    padding: 6px 12px;
+    font-size: 0.8rem;
     font-weight: 600;
+    transition: 0.14s ease;
   }
   .btn-edit-soft:hover {
-    background: #1d4ed8;
+    background: #0f172a;
+    border-color: #0f172a;
     color: #fff;
   }
   .btn-delete-soft {
-    background: #fef2f2;
-    color: #dc2626;
-    border: 1px solid #fecaca;
+    background: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
     border-radius: 8px;
-    padding: 5px 11px;
-    font-size: 0.82rem;
+    padding: 6px 12px;
+    font-size: 0.8rem;
     font-weight: 600;
+    transition: 0.14s ease;
   }
   .btn-delete-soft:hover {
-    background: #dc2626;
+    background: #be123c;
+    border-color: #be123c;
     color: #fff;
   }
   .sortable-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
   .sortable-row {
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
-    padding: 10px 14px;
+    background: var(--bg-app);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    transition: box-shadow 0.15s ease, background 0.15s ease;
+    transition: all 0.15s ease;
   }
   .sortable-row:hover {
     background: #ffffff;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.06);
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
   }
   .drag-handle {
     cursor: grab;
-    color: #9ca3af;
-    font-size: 1.15rem;
+    color: #94a3b8;
+    font-size: 1.1rem;
     padding: 4px;
     user-select: none;
   }
@@ -602,25 +650,34 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     color: var(--accent);
   }
   .section-drag-handle {
-    background: #f3f4f6;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    color: #374151;
-    padding: 4px 8px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    color: #475569;
+    padding: 5px 9px;
   }
   .thumb-img {
-    width: 46px;
-    height: 46px;
+    width: 48px;
+    height: 48px;
     object-fit: cover;
-    border-radius: 8px;
-    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    border: 1px solid var(--border);
     background: #fff;
   }
   .stat-pill {
-    background: #fff;
+    background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 16px;
+    border-radius: 14px;
+    padding: 14px 18px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+  .meta-chip {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    color: #475569;
   }
 </style>
 </head>
@@ -631,7 +688,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     <aside class="col-md-3 col-lg-2 sidebar p-3">
       <div class="brand-logo-wrap">
         <img
-          src="https://techmacdigital.com/wp-content/uploads/2025/04/Tecmac-Logo-png-black-13-removebg-preview.png"
+          src="Tecmac-Logo-png-black_1.png"
           alt="TECHMAC DIGITAL SOLUTIONS"
           class="brand-logo-img"
           onerror="this.style.display='none'; document.getElementById('brandFallbackText').style.display='block';"
@@ -642,15 +699,15 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
       </div>
 
-      <div class="text-uppercase text-muted fw-bold px-2 mb-2" style="font-size:11px;letter-spacing:.6px;">Storefront</div>
+      <div class="text-uppercase text-muted fw-bold px-2 mb-2" style="font-size:11px;letter-spacing:.7px;">Storefront</div>
       <nav class="nav flex-column mb-3">
         <a class="nav-link" href="#sec-config"><i class="bi bi-sliders"></i> App Config & Popup</a>
-        <a class="nav-link" href="#sec-page-dropdown"><i class="bi bi-ui-checks-grid"></i> Collection & Product Pages</a>
+        <a class="nav-link" href="#sec-page-dropdown"><i class="bi bi-ui-checks-grid"></i> Collection & Product</a>
         <a class="nav-link" href="#sec-banners"><i class="bi bi-images"></i> Hero Banners</a>
         <a class="nav-link" href="#sec-curated_sections"><i class="bi bi-stars"></i> Curated Collections</a>
       </nav>
 
-      <div class="text-uppercase text-muted fw-bold px-2 mb-2" style="font-size:11px;letter-spacing:.6px;">Page Sections</div>
+      <div class="text-uppercase text-muted fw-bold px-2 mb-2" style="font-size:11px;letter-spacing:.7px;">Page Sections</div>
       <nav class="nav flex-column mb-4">
         <a class="nav-link" href="#sec-collection_list"><i class="bi bi-grid"></i> 1. Collection List</a>
         <a class="nav-link" href="#sec-multicolumn_items"><i class="bi bi-columns-gap"></i> 2. Multicolumn</a>
@@ -664,25 +721,28 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         <a class="btn btn-sm btn-outline-accent" target="_blank" href="api.php?key=<?= $apiKeyPreview ?>">
           <i class="bi bi-braces"></i> Preview JSON API
         </a>
-        <a class="btn btn-sm btn-outline-secondary" href="logout.php">
+        <a class="btn btn-sm btn-light border" href="logout.php">
           <i class="bi bi-box-arrow-right"></i> Logout (<?= htmlspecialchars(envVal('ADMIN_USER', 'admin')) ?>)
         </a>
       </div>
     </aside>
 
     <main class="col-md-9 col-lg-10 p-4">
-      <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+      <div class="topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-          <h4 class="fw-bold mb-1">Home, Collection & Product Pages Dashboard</h4>
-          <div class="text-muted small">Drag <i class="bi bi-arrows-move"></i> to reorder sections, and <i class="bi bi-grip-vertical"></i> to reorder items inside any section.</div>
+          <h4 class="fw-bold mb-1">Storefront & Page Sections Studio</h4>
+          <div class="text-muted small">Manage layout rules, reorder sections (<i class="bi bi-arrows-move"></i>), and sort items (<i class="bi bi-grip-vertical"></i>).</div>
         </div>
-        <div id="orderSaveBadge" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
-          <i class="bi bi-check-circle"></i> Order Synced
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <input type="text" id="quickFilterInput" class="form-control form-control-sm" style="width:210px;" placeholder="Filter items by keyword...">
+          <div id="orderSaveBadge" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
+            <i class="bi bi-check-circle"></i> Order Synced
+          </div>
         </div>
       </div>
 
       <?php if ($toast): ?>
-        <div class="alert alert-<?= $toastType ?> alert-dismissible fade show rounded-3" role="alert">
+        <div class="alert alert-<?= $toastType ?> alert-dismissible fade show rounded-3 border-0 shadow-sm" role="alert">
           <i class="bi bi-check2-circle me-1"></i> <?= htmlspecialchars($toast) ?>
           <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
@@ -691,27 +751,27 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">
           <div class="stat-pill">
-            <div class="text-muted small">Banners</div>
-            <div class="fs-5 fw-bold"><?= count($banners) ?></div>
+            <div class="text-muted small fw-medium">Banners</div>
+            <div class="fs-4 fw-bold mt-1"><?= count($banners) ?></div>
           </div>
         </div>
         <div class="col-6 col-md-3">
           <div class="stat-pill">
-            <div class="text-muted small">Curated Sections</div>
-            <div class="fs-5 fw-bold"><?= count($curated) ?></div>
+            <div class="text-muted small fw-medium">Curated Sections</div>
+            <div class="fs-4 fw-bold mt-1"><?= count($curated) ?></div>
           </div>
         </div>
         <div class="col-6 col-md-3">
           <div class="stat-pill">
-            <div class="text-muted small">Brands & Collections</div>
-            <div class="fs-5 fw-bold"><?= count($brands) + count($collectionList) ?></div>
+            <div class="text-muted small fw-medium">Brands & Collections</div>
+            <div class="fs-4 fw-bold mt-1"><?= count($brands) + count($collectionList) ?></div>
           </div>
         </div>
         <div class="col-6 col-md-3">
           <div class="stat-pill">
-            <div class="text-muted small">Maintenance</div>
-            <div class="fs-5 fw-bold <?= !empty($config['maintenance_mode']) ? 'text-danger' : 'text-accent' ?>">
-              <?= !empty($config['maintenance_mode']) ? 'ON' : 'LIVE' ?>
+            <div class="text-muted small fw-medium">Store Status</div>
+            <div class="fs-4 fw-bold mt-1 <?= !empty($config['maintenance_mode']) ? 'text-danger' : 'text-accent' ?>">
+              <?= !empty($config['maintenance_mode']) ? 'Maintenance' : 'Live' ?>
             </div>
           </div>
         </div>
@@ -720,7 +780,11 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <!-- APP CONFIG & POPUP -->
       <section id="sec-config" class="dash-card">
         <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-sliders text-accent me-1"></i> App Config, Maintenance & Offer Popup</div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="section-title-badge"><i class="bi bi-sliders"></i></span>
+            <div class="fw-bold">App Config, Maintenance & Offer Popup</div>
+          </div>
+          <span class="meta-chip">Global Settings</span>
         </div>
         <div class="card-body p-4">
           <form method="POST">
@@ -735,27 +799,28 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                 <input type="text" name="announcement_text" class="form-control" value="<?= htmlspecialchars($config['announcement_text'] ?? '') ?>">
               </div>
             </div>
-            <div class="mb-3">
+            <div class="p-3 rounded-3 mb-3" style="background:var(--bg-app);border:1px solid var(--border);">
               <div class="form-check form-switch mb-2">
                 <input class="form-check-input" type="checkbox" name="maintenance_mode" id="maintSwitch" <?= !empty($config['maintenance_mode']) ? 'checked' : '' ?>>
                 <label class="form-check-label fw-semibold" for="maintSwitch">Maintenance Mode</label>
               </div>
               <input type="text" name="maintenance_message" class="form-control" placeholder="Maintenance message..." value="<?= htmlspecialchars($config['maintenance_message'] ?? '') ?>">
             </div>
-            <hr>
-            <div class="form-check form-switch mb-3">
-              <input class="form-check-input" type="checkbox" name="popup_enabled" id="popupSwitch" <?= !empty($config['popup_enabled']) ? 'checked' : '' ?>>
-              <label class="form-check-label fw-semibold" for="popupSwitch">Show Offer Popup</label>
-            </div>
-            <div class="row g-3 mb-3">
-              <div class="col-md-4">
-                <input type="text" name="popup_title" class="form-control" placeholder="Popup Title" value="<?= htmlspecialchars($config['popup_title'] ?? '') ?>">
+            <div class="p-3 rounded-3 mb-4" style="background:var(--bg-app);border:1px solid var(--border);">
+              <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" name="popup_enabled" id="popupSwitch" <?= !empty($config['popup_enabled']) ? 'checked' : '' ?>>
+                <label class="form-check-label fw-semibold" for="popupSwitch">Show Offer Popup</label>
               </div>
-              <div class="col-md-4">
-                <input type="text" name="popup_image_url" class="form-control" placeholder="Popup Image URL" value="<?= htmlspecialchars($config['popup_image_url'] ?? '') ?>">
-              </div>
-              <div class="col-md-4">
-                <input type="text" name="popup_action_url" class="form-control" placeholder="Collection Handle / URL" value="<?= htmlspecialchars($config['popup_action_url'] ?? '') ?>">
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <input type="text" name="popup_title" class="form-control" placeholder="Popup Title" value="<?= htmlspecialchars($config['popup_title'] ?? '') ?>">
+                </div>
+                <div class="col-md-4">
+                  <input type="text" name="popup_image_url" class="form-control" placeholder="Popup Image URL" value="<?= htmlspecialchars($config['popup_image_url'] ?? '') ?>">
+                </div>
+                <div class="col-md-4">
+                  <input type="text" name="popup_action_url" class="form-control" placeholder="Collection Handle / URL" value="<?= htmlspecialchars($config['popup_action_url'] ?? '') ?>">
+                </div>
               </div>
             </div>
             <button type="submit" class="btn-shopify"><i class="bi bi-check2 me-1"></i> Save App Settings</button>
@@ -766,20 +831,23 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <!-- COLLECTION & PRODUCT PAGE DROPDOWN BUILDER -->
       <section id="sec-page-dropdown" class="dash-card">
         <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-ui-checks-grid text-accent me-1"></i> Collection Page & Product Page Dropdown Control</div>
-          <span class="badge bg-light text-dark border">Select Page & Handle via Dropdown</span>
+          <div class="d-flex align-items-center gap-2">
+            <span class="section-title-badge"><i class="bi bi-ui-checks-grid"></i></span>
+            <div class="fw-bold">Collection Page & Product Page Layout Rules</div>
+          </div>
+          <span class="meta-chip">Dropdown Target Selector</span>
         </div>
         <div class="card-body p-4">
           <form method="GET" action="index.php#sec-page-dropdown" class="row g-3 mb-4">
             <div class="col-md-4">
-              <label class="form-label small fw-semibold">1. Select Page Type (Dropdown)</label>
+              <label class="form-label small fw-semibold">Page Type</label>
               <select name="rule_page_type" class="form-select" onchange="this.form.submit()">
                 <option value="collection" <?= $selectedRulePageType === 'collection' ? 'selected' : '' ?>>Collection Page</option>
                 <option value="product" <?= $selectedRulePageType === 'product' ? 'selected' : '' ?>>Product Page</option>
               </select>
             </div>
             <div class="col-md-5">
-              <label class="form-label small fw-semibold">2. Select <?= ucfirst($selectedRulePageType) ?> Handle (Dropdown)</label>
+              <label class="form-label small fw-semibold"><?= ucfirst($selectedRulePageType) ?> Handle</label>
               <select name="rule_target" class="form-select" onchange="this.form.submit()">
                 <?php foreach ($activeTargetDropdown as $optHandle): ?>
                   <option value="<?= htmlspecialchars($optHandle) ?>" <?= $selectedRuleTarget === $optHandle ? 'selected' : '' ?>>
@@ -789,7 +857,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               </select>
             </div>
             <div class="col-md-3 d-flex align-items-end">
-              <button type="submit" class="btn btn-outline-accent w-100"><i class="bi bi-arrow-clockwise me-1"></i> Load Layout</button>
+              <button type="submit" class="btn btn-outline-accent w-100"><i class="bi bi-arrow-clockwise me-1"></i> Load Rules</button>
             </div>
           </form>
 
@@ -798,16 +866,16 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
             <input type="hidden" name="page_type" value="<?= htmlspecialchars($selectedRulePageType) ?>">
             <input type="hidden" name="target_handle" value="<?= htmlspecialchars($selectedRuleTarget) ?>">
 
-            <div class="row g-2 mb-3">
+            <div class="row g-2 align-items-center mb-3">
               <div class="col-md-6">
-                <input type="text" name="custom_target_handle" class="form-control form-control-sm" placeholder="Optional: Enter new <?= $selectedRulePageType ?> handle to save rule for it">
+                <input type="text" name="custom_target_handle" class="form-control" placeholder="Or type a specific <?= $selectedRulePageType ?> handle...">
               </div>
-              <div class="col-md-6 d-flex align-items-center">
-                <small class="text-muted">Editing layout for: <strong><?= htmlspecialchars($selectedRulePageType) ?> → <?= htmlspecialchars($selectedRuleTarget) ?></strong></small>
+              <div class="col-md-6">
+                <span class="meta-chip">Active Target: <?= htmlspecialchars($selectedRulePageType) ?> / <?= htmlspecialchars($selectedRuleTarget) ?></span>
               </div>
             </div>
 
-            <div id="pageRuleSortableList" class="sortable-list mb-3">
+            <div id="pageRuleSortableList" class="sortable-list mb-4">
               <?php foreach ($currentPageRules as $rule): ?>
                 <div class="sortable-row">
                   <div class="d-flex align-items-center gap-3">
@@ -819,15 +887,15 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     </div>
                     <div>
                       <div class="fw-semibold"><?= htmlspecialchars($rule['section_label']) ?></div>
-                      <small class="text-muted">Key: <code><?= htmlspecialchars($rule['section_key']) ?></code></small>
+                      <small class="text-muted"><code><?= htmlspecialchars($rule['section_key']) ?></code></small>
                     </div>
                   </div>
-                  <span class="badge bg-light text-dark border">Drag / Toggle</span>
+                  <span class="meta-chip">Drag & Toggle</span>
                 </div>
               <?php endforeach; ?>
             </div>
 
-            <button type="submit" class="btn-shopify"><i class="bi bi-check2 me-1"></i> Save <?= ucfirst($selectedRulePageType) ?> Page Layout</button>
+            <button type="submit" class="btn-shopify"><i class="bi bi-check2 me-1"></i> Save <?= ucfirst($selectedRulePageType) ?> Layout</button>
           </form>
         </div>
       </section>
@@ -842,9 +910,10 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-images text-accent me-1"></i> Home Screen Banners</div>
+                  <span class="section-title-badge"><i class="bi bi-images"></i></span>
+                  <div class="fw-bold">Home Screen Banners</div>
                 </div>
-                <span class="badge bg-light text-dark border">Drag section or rows</span>
+                <span class="meta-chip">Drag section or rows</span>
               </div>
               <div class="card-body p-4">
                 <form method="POST" class="row g-2 mb-4">
@@ -859,12 +928,12 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     </select>
                   </div>
                   <div class="col-md-2"><input type="text" name="redirect_value" class="form-control" placeholder="Handle / URL"></div>
-                  <div class="col-md-1 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
+                  <div class="col-md-1 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i></button></div>
                 </form>
 
                 <div class="sortable-list" data-table="banners">
                   <?php foreach ($banners as $b): ?>
-                    <div class="sortable-row" data-id="<?= (int)$b['id'] ?>">
+                    <div class="sortable-row filterable-item" data-id="<?= (int)$b['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle" title="Drag row"><i class="bi bi-grip-vertical"></i></span>
                         <img class="thumb-img" src="<?= htmlspecialchars($b['image_url']) ?>" alt="" onerror="this.style.display='none'">
@@ -896,9 +965,10 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-stars text-accent me-1"></i> Curated Shopify Collections</div>
+                  <span class="section-title-badge"><i class="bi bi-stars"></i></span>
+                  <div class="fw-bold">Curated Shopify Collections</div>
                 </div>
-                <span class="badge bg-light text-dark border">Drag section or rows</span>
+                <span class="meta-chip">Drag section or rows</span>
               </div>
               <div class="card-body p-4">
                 <form method="POST" class="row g-2 mb-4">
@@ -906,12 +976,12 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                   <div class="col-md-4"><input type="text" name="section_title" class="form-control" placeholder="Section Title (e.g. Summer Deals)" required></div>
                   <div class="col-md-4"><input type="text" name="shopify_collection_handle" class="form-control" placeholder="Shopify Collection Handle" required></div>
                   <div class="col-md-2"><input type="text" name="badge_text" class="form-control" placeholder="Badge (e.g. HOT)"></div>
-                  <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add Section</button></div>
+                  <div class="col-md-2 d-grid"><button type="submit" class="btn-shopify"><i class="bi bi-plus-lg"></i> Add</button></div>
                 </form>
 
                 <div class="sortable-list" data-table="curated_sections">
                   <?php foreach ($curated as $c): ?>
-                    <div class="sortable-row" data-id="<?= (int)$c['id'] ?>">
+                    <div class="sortable-row filterable-item" data-id="<?= (int)$c['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
                         <div>
@@ -942,9 +1012,10 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-grid text-accent me-1"></i> 1. Collection List</div>
+                  <span class="section-title-badge"><i class="bi bi-grid"></i></span>
+                  <div class="fw-bold">1. Collection List</div>
                 </div>
-                <span class="badge bg-light text-dark border">Drag section or rows</span>
+                <span class="meta-chip">Drag section or rows</span>
               </div>
               <div class="card-body p-4">
                 <form method="POST" class="row g-2 mb-4">
@@ -957,7 +1028,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 
                 <div class="sortable-list" data-table="collection_list">
                   <?php foreach ($collectionList as $item): ?>
-                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                    <div class="sortable-row filterable-item" data-id="<?= (int)$item['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
                         <img class="thumb-img" src="<?= htmlspecialchars($item['image_url']) ?>" alt="" onerror="this.style.display='none'">
@@ -989,9 +1060,10 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-columns-gap text-accent me-1"></i> 2. Multicolumn</div>
+                  <span class="section-title-badge"><i class="bi bi-columns-gap"></i></span>
+                  <div class="fw-bold">2. Multicolumn</div>
                 </div>
-                <span class="badge bg-light text-dark border">Drag section or rows</span>
+                <span class="meta-chip">Drag section or rows</span>
               </div>
               <div class="card-body p-4">
                 <form method="POST" class="row g-2 mb-4">
@@ -1005,7 +1077,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 
                 <div class="sortable-list" data-table="multicolumn_items">
                   <?php foreach ($multicolumnItems as $item): ?>
-                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                    <div class="sortable-row filterable-item" data-id="<?= (int)$item['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
                         <img class="thumb-img" src="<?= htmlspecialchars($item['image_url']) ?>" alt="" onerror="this.style.display='none'">
@@ -1037,9 +1109,10 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-box-seam text-accent me-1"></i> 3. Featured Product</div>
+                  <span class="section-title-badge"><i class="bi bi-box-seam"></i></span>
+                  <div class="fw-bold">3. Featured Product</div>
                 </div>
-                <span class="badge bg-light text-dark border">Drag section or rows</span>
+                <span class="meta-chip">Drag section or rows</span>
               </div>
               <div class="card-body p-4">
                 <form method="POST" class="row g-2 mb-4">
@@ -1052,7 +1125,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 
                 <div class="sortable-list" data-table="featured_products">
                   <?php foreach ($featuredProducts as $item): ?>
-                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                    <div class="sortable-row filterable-item" data-id="<?= (int)$item['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
                         <div>
@@ -1083,9 +1156,10 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-award text-accent me-1"></i> 4. Shop by Brand</div>
+                  <span class="section-title-badge"><i class="bi bi-award"></i></span>
+                  <div class="fw-bold">4. Shop by Brand</div>
                 </div>
-                <span class="badge bg-light text-dark border">Drag section or rows</span>
+                <span class="meta-chip">Drag section or rows</span>
               </div>
               <div class="card-body p-4">
                 <form method="POST" class="row g-2 mb-4">
@@ -1098,7 +1172,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 
                 <div class="sortable-list" data-table="shop_by_brand">
                   <?php foreach ($brands as $item): ?>
-                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                    <div class="sortable-row filterable-item" data-id="<?= (int)$item['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
                         <img class="thumb-img" src="<?= htmlspecialchars($item['logo_url']) ?>" alt="" onerror="this.style.display='none'">
@@ -1130,9 +1204,10 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-chat-quote text-accent me-1"></i> 5. Testimonial</div>
+                  <span class="section-title-badge"><i class="bi bi-chat-quote"></i></span>
+                  <div class="fw-bold">5. Testimonial</div>
                 </div>
-                <span class="badge bg-light text-dark border">Drag section or rows</span>
+                <span class="meta-chip">Drag section or rows</span>
               </div>
               <div class="card-body p-4">
                 <form method="POST" class="row g-2 mb-4">
@@ -1146,7 +1221,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 
                 <div class="sortable-list" data-table="testimonials">
                   <?php foreach ($testimonials as $item): ?>
-                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                    <div class="sortable-row filterable-item" data-id="<?= (int)$item['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
                         <div>
@@ -1177,9 +1252,10 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-shield-check text-accent me-1"></i> 6. USP Section</div>
+                  <span class="section-title-badge"><i class="bi bi-shield-check"></i></span>
+                  <div class="fw-bold">6. USP Section</div>
                 </div>
-                <span class="badge bg-light text-dark border">Drag section or rows</span>
+                <span class="meta-chip">Drag section or rows</span>
               </div>
               <div class="card-body p-4">
                 <form method="POST" class="row g-2 mb-4">
@@ -1192,11 +1268,11 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 
                 <div class="sortable-list" data-table="usp_items">
                   <?php foreach ($uspItems as $item): ?>
-                    <div class="sortable-row" data-id="<?= (int)$item['id'] ?>">
+                    <div class="sortable-row filterable-item" data-id="<?= (int)$item['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
                         <div>
-                          <div class="fw-semibold"><?= htmlspecialchars($item['title']) ?> <span class="badge bg-light text-dark border ms-1"><?= htmlspecialchars($item['icon_name']) ?></span></div>
+                          <div class="fw-semibold"><?= htmlspecialchars($item['title']) ?> <span class="meta-chip ms-1"><?= htmlspecialchars($item['icon_name']) ?></span></div>
                           <small class="text-muted"><?= htmlspecialchars($item['subtitle']) ?></small>
                         </div>
                       </div>
@@ -1346,7 +1422,18 @@ function openEditModal(btn) {
   modal.show();
 }
 
-// Reorder Collection / Product page rule sections
+// Instant keyword filter across section rows
+const quickFilter = document.getElementById('quickFilterInput');
+if (quickFilter) {
+  quickFilter.addEventListener('input', () => {
+    const q = quickFilter.value.trim().toLowerCase();
+    document.querySelectorAll('.filterable-item').forEach((row) => {
+      const match = !q || row.textContent.toLowerCase().includes(q);
+      row.style.display = match ? '' : 'none';
+    });
+  });
+}
+
 const pageRuleList = document.getElementById('pageRuleSortableList');
 if (pageRuleList) {
   new Sortable(pageRuleList, {
@@ -1355,7 +1442,6 @@ if (pageRuleList) {
   });
 }
 
-// Reorder entire home sections
 const sectionsContainer = document.getElementById('pageSectionsContainer');
 if (sectionsContainer) {
   new Sortable(sectionsContainer, {
@@ -1387,7 +1473,6 @@ if (sectionsContainer) {
   });
 }
 
-// Reorder rows inside each section
 document.querySelectorAll('.sortable-list[data-table]').forEach((listEl) => {
   const tableName = listEl.dataset.table;
 
