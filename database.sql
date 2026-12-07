@@ -100,3 +100,27 @@ CREATE TABLE IF NOT EXISTS usp_items (
     icon_name VARCHAR(60) NOT NULL DEFAULT 'verified',
     sort_order INT NOT NULL DEFAULT 0
 );
+
+-- Collection & Product Page Dropdown Rules
+CREATE TABLE IF NOT EXISTS page_section_rules (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    page_type VARCHAR(20) NOT NULL,
+    target_handle VARCHAR(150) NOT NULL DEFAULT 'default',
+    section_key VARCHAR(80) NOT NULL,
+    section_label VARCHAR(150) NOT NULL,
+    is_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    sort_order INT NOT NULL DEFAULT 0,
+    UNIQUE KEY uniq_page_target_section (page_type, target_handle, section_key)
+);
+
+INSERT IGNORE INTO page_section_rules (page_type, target_handle, section_key, section_label, is_enabled, sort_order) VALUES
+('collection', 'default', 'search_and_sort', 'Search & Sort Bar', 1, 1),
+('collection', 'default', 'price_filter', 'Price Filter Chips', 1, 2),
+('collection', 'default', 'products_grid', 'Products Grid', 1, 3),
+('collection', 'default', 'usp_strip', 'Trust / USP Strip', 1, 4),
+
+('product', 'default', 'image_gallery', 'Product Image Gallery & Thumbnails', 1, 1),
+('product', 'default', 'title_price_stock', 'Title, Rating, Stock & Price', 1, 2),
+('product', 'default', 'variant_selector', 'Variant Options & Quantity', 1, 3),
+('product', 'default', 'description_box', 'Product Description', 1, 4),
+('product', 'default', 'usp_strip', 'Trust / USP Strip', 1, 5);

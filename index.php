@@ -51,6 +51,22 @@ $defaultSections = [
     ['section_key' => 'usp_items', 'section_label' => '6. USP Section', 'sort_order' => 8],
 ];
 
+$defaultPageRules = [
+    'collection' => [
+        ['section_key' => 'search_and_sort', 'section_label' => 'Search & Sort Bar', 'is_enabled' => 1, 'sort_order' => 1],
+        ['section_key' => 'price_filter', 'section_label' => 'Price Filter Chips', 'is_enabled' => 1, 'sort_order' => 2],
+        ['section_key' => 'products_grid', 'section_label' => 'Products Grid', 'is_enabled' => 1, 'sort_order' => 3],
+        ['section_key' => 'usp_strip', 'section_label' => 'Trust / USP Strip', 'is_enabled' => 1, 'sort_order' => 4],
+    ],
+    'product' => [
+        ['section_key' => 'image_gallery', 'section_label' => 'Product Image Gallery & Thumbnails', 'is_enabled' => 1, 'sort_order' => 1],
+        ['section_key' => 'title_price_stock', 'section_label' => 'Title, Rating, Stock & Price', 'is_enabled' => 1, 'sort_order' => 2],
+        ['section_key' => 'variant_selector', 'section_label' => 'Variant Options & Quantity', 'is_enabled' => 1, 'sort_order' => 3],
+        ['section_key' => 'description_box', 'section_label' => 'Product Description', 'is_enabled' => 1, 'sort_order' => 4],
+        ['section_key' => 'usp_strip', 'section_label' => 'Trust / USP Strip', 'is_enabled' => 1, 'sort_order' => 5],
+    ],
+];
+
 // AJAX: Reorder items inside a section
 if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'reorder')) {
     header('Content-Type: application/json');
@@ -114,6 +130,117 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':pop_act' => trim($_POST['popup_action_url'] ?? ''),
         ]);
         $toast = 'App configuration saved!';
+    }
+
+    if ($action === 'save_page_rule') {
+        $pageType = ($_POST['page_type'] ?? 'collection') === 'product' ? 'product' : 'collection';
+        $customTarget = trim($_POST['custom_target_handle'] ?? '');
+        $targetHandle = $customTarget !== '' ? $customTarget : trim($_POST['target_handle'] ?? 'default');
+        if ($targetHandle === '') $targetHandle = 'default';
+
+        $keys = $_POST['section_key'] ?? [];
+        $labels = $_POST['section_label'] ?? [];
+        $enabledList = $_POST['is_enabled'] ?? [];
+
+        try {
+            $pdo->beginTransaction();
+            $del = $pdo->prepare('DELETE FROM page_section_rules WHERE page_type = ? AND target_handle = ?');
+            $del->execute([$pageType, $targetHandle]);
+
+            $ins = $pdo->prepare('INSERT INTO page_section_rules (page_type, target_handle, section_key, section_label, is_enabled, sort_order) VALUES (?, ?, ?, ?, ?, ?)');
+            $order = 1;
+            foreach ($keys as $idx => $sKey) {
+                $cleanKey = trim((string)$sKey);
+                if ($cleanKey === '') continue;
+                $cleanLabel = trim((string)($labels[$idx] ?? $cleanKey));
+                $isEn = in_array($cleanKey, $enabledList, true) ? 1 : 0;
+                $ins->execute([$pageType, $targetHandle, $cleanKey, $cleanLabel, $isEn, $order++]);
+            }
+            $pdo->commit();
+            $toast = ucfirst($pageType) . ' page settings saved for "' . $targetHandle . '"!';
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $toast = 'Could not save page rule: ' . $e->getMessage();
+            $toastType = 'danger';
+        }
+    }
+
+    if ($action === 'edit_item') {
+        $table = $_POST['table'] ?? '';
+        $id = (int)($_POST['id'] ?? 0);
+
+        if ($id > 0 && in_array($table, $allowedTables, true)) {
+            if ($table === 'banners') {
+                $pdo->prepare("UPDATE banners SET title = ?, image_url = ?, redirect_type = ?, redirect_value = ? WHERE id = ?")
+                    ->execute([
+                        trim($_POST['title'] ?? ''),
+                        trim($_POST['image_url'] ?? ''),
+                        $_POST['redirect_type'] ?? 'collection',
+                        trim($_POST['redirect_value'] ?? ''),
+                        $id,
+                    ]);
+            } elseif ($table === 'curated_sections') {
+                $pdo->prepare("UPDATE curated_sections SET section_title = ?, shopify_collection_handle = ?, badge_text = ? WHERE id = ?")
+                    ->execute([
+                        trim($_POST['section_title'] ?? ''),
+                        trim($_POST['shopify_collection_handle'] ?? ''),
+                        trim($_POST['badge_text'] ?? 'Trending'),
+                        $id,
+                    ]);
+            } elseif ($table === 'collection_list') {
+                $pdo->prepare("UPDATE collection_list SET title = ?, collection_handle = ?, image_url = ? WHERE id = ?")
+                    ->execute([
+                        trim($_POST['title'] ?? ''),
+                        trim($_POST['collection_handle'] ?? ''),
+                        trim($_POST['image_url'] ?? ''),
+                        $id,
+                    ]);
+            } elseif ($table === 'multicolumn_items') {
+                $pdo->prepare("UPDATE multicolumn_items SET heading = ?, description = ?, image_url = ?, link_url = ? WHERE id = ?")
+                    ->execute([
+                        trim($_POST['heading'] ?? ''),
+                        trim($_POST['description'] ?? ''),
+                        trim($_POST['image_url'] ?? ''),
+                        trim($_POST['link_url'] ?? ''),
+                        $id,
+                    ]);
+            } elseif ($table === 'featured_products') {
+                $pdo->prepare("UPDATE featured_products SET product_handle = ?, badge_text = ?, custom_note = ? WHERE id = ?")
+                    ->execute([
+                        trim($_POST['product_handle'] ?? ''),
+                        trim($_POST['badge_text'] ?? 'Featured'),
+                        trim($_POST['custom_note'] ?? ''),
+                        $id,
+                    ]);
+            } elseif ($table === 'shop_by_brand') {
+                $pdo->prepare("UPDATE shop_by_brand SET brand_name = ?, logo_url = ?, search_query = ? WHERE id = ?")
+                    ->execute([
+                        trim($_POST['brand_name'] ?? ''),
+                        trim($_POST['logo_url'] ?? ''),
+                        trim($_POST['search_query'] ?? ''),
+                        $id,
+                    ]);
+            } elseif ($table === 'testimonials') {
+                $rating = max(1, min(5, (int)($_POST['rating'] ?? 5)));
+                $pdo->prepare("UPDATE testimonials SET customer_name = ?, location = ?, rating = ?, review_text = ? WHERE id = ?")
+                    ->execute([
+                        trim($_POST['customer_name'] ?? ''),
+                        trim($_POST['location'] ?? ''),
+                        $rating,
+                        trim($_POST['review_text'] ?? ''),
+                        $id,
+                    ]);
+            } elseif ($table === 'usp_items') {
+                $pdo->prepare("UPDATE usp_items SET title = ?, subtitle = ?, icon_name = ? WHERE id = ?")
+                    ->execute([
+                        trim($_POST['title'] ?? ''),
+                        trim($_POST['subtitle'] ?? ''),
+                        trim($_POST['icon_name'] ?? 'verified'),
+                        $id,
+                    ]);
+            }
+            $toast = 'Item updated successfully!';
+        }
     }
 
     if ($action === 'delete_item') {
@@ -246,6 +373,75 @@ $brands = $safeRows('shop_by_brand');
 $testimonials = $safeRows('testimonials');
 $uspItems = $safeRows('usp_items');
 
+// Collection & Product Page Dropdown State
+$selectedRulePageType = ($_GET['rule_page_type'] ?? $_POST['page_type'] ?? 'collection') === 'product' ? 'product' : 'collection';
+$customTargetPosted = trim($_POST['custom_target_handle'] ?? '');
+$selectedRuleTarget = $customTargetPosted !== ''
+    ? $customTargetPosted
+    : trim($_GET['rule_target'] ?? $_POST['target_handle'] ?? 'default');
+if ($selectedRuleTarget === '') $selectedRuleTarget = 'default';
+
+$collectionDropdownOptions = ['default'];
+foreach ($collectionList as $row) {
+    $h = trim($row['collection_handle'] ?? '');
+    if ($h !== '' && !in_array($h, $collectionDropdownOptions, true)) {
+        $collectionDropdownOptions[] = $h;
+    }
+}
+foreach ($curated as $row) {
+    $h = trim($row['shopify_collection_handle'] ?? '');
+    if ($h !== '' && !in_array($h, $collectionDropdownOptions, true)) {
+        $collectionDropdownOptions[] = $h;
+    }
+}
+
+$productDropdownOptions = ['default', 'face-moisturizer'];
+foreach ($featuredProducts as $row) {
+    $h = trim($row['product_handle'] ?? '');
+    if ($h !== '' && !in_array($h, $productDropdownOptions, true)) {
+        $productDropdownOptions[] = $h;
+    }
+}
+
+try {
+    $savedTargetsStmt = $pdo->prepare("SELECT DISTINCT target_handle FROM page_section_rules WHERE page_type = ?");
+    $savedTargetsStmt->execute([$selectedRulePageType]);
+    foreach ($savedTargetsStmt->fetchAll() as $r) {
+        $th = trim($r['target_handle'] ?? '');
+        if ($th !== '') {
+            if ($selectedRulePageType === 'product' && !in_array($th, $productDropdownOptions, true)) {
+                $productDropdownOptions[] = $th;
+            } elseif ($selectedRulePageType === 'collection' && !in_array($th, $collectionDropdownOptions, true)) {
+                $collectionDropdownOptions[] = $th;
+            }
+        }
+    }
+} catch (Throwable $e) {}
+
+$activeTargetDropdown = $selectedRulePageType === 'product' ? $productDropdownOptions : $collectionDropdownOptions;
+if (!in_array($selectedRuleTarget, $activeTargetDropdown, true)) {
+    $activeTargetDropdown[] = $selectedRuleTarget;
+}
+
+$currentPageRules = [];
+try {
+    $rStmt = $pdo->prepare("SELECT * FROM page_section_rules WHERE page_type = ? AND target_handle = ? ORDER BY sort_order ASC, id ASC");
+    $rStmt->execute([$selectedRulePageType, $selectedRuleTarget]);
+    $currentPageRules = $rStmt->fetchAll();
+
+    if (empty($currentPageRules)) {
+        $defStmt = $pdo->prepare("SELECT * FROM page_section_rules WHERE page_type = ? AND target_handle = 'default' ORDER BY sort_order ASC, id ASC");
+        $defStmt->execute([$selectedRulePageType]);
+        $currentPageRules = $defStmt->fetchAll();
+    }
+} catch (Throwable $e) {
+    $currentPageRules = [];
+}
+
+if (empty($currentPageRules)) {
+    $currentPageRules = $defaultPageRules[$selectedRulePageType];
+}
+
 $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 ?>
 <!DOCTYPE html>
@@ -322,6 +518,19 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   }
   .btn-shopify:hover {
     background: var(--accent-hover);
+    color: #fff;
+  }
+  .btn-edit-soft {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .btn-edit-soft:hover {
+    background: #1d4ed8;
     color: #fff;
   }
   .btn-delete-soft {
@@ -409,6 +618,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <div class="text-uppercase text-muted fw-bold px-2 mb-2" style="font-size:11px;letter-spacing:.6px;">Storefront</div>
       <nav class="nav flex-column mb-3">
         <a class="nav-link" href="#sec-config"><i class="bi bi-sliders"></i> App Config & Popup</a>
+        <a class="nav-link" href="#sec-page-dropdown"><i class="bi bi-ui-checks-grid"></i> Collection & Product Pages</a>
         <a class="nav-link" href="#sec-banners"><i class="bi bi-images"></i> Hero Banners</a>
         <a class="nav-link" href="#sec-curated_sections"><i class="bi bi-stars"></i> Curated Collections</a>
       </nav>
@@ -436,7 +646,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     <main class="col-md-9 col-lg-10 p-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
-          <h4 class="fw-bold mb-1">Home Page Sections Dashboard</h4>
+          <h4 class="fw-bold mb-1">Home, Collection & Product Pages Dashboard</h4>
           <div class="text-muted small">Drag <i class="bi bi-arrows-move"></i> to reorder sections, and <i class="bi bi-grip-vertical"></i> to reorder items inside any section.</div>
         </div>
         <div id="orderSaveBadge" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
@@ -526,6 +736,75 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
       </section>
 
+      <!-- COLLECTION & PRODUCT PAGE DROPDOWN BUILDER -->
+      <section id="sec-page-dropdown" class="dash-card">
+        <div class="dash-card-header">
+          <div class="fw-bold"><i class="bi bi-ui-checks-grid text-success me-1"></i> Collection Page & Product Page Dropdown Control</div>
+          <span class="badge bg-light text-dark border">Select Page & Handle via Dropdown</span>
+        </div>
+        <div class="card-body p-4">
+          <form method="GET" action="index.php#sec-page-dropdown" class="row g-3 mb-4">
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">1. Select Page Type (Dropdown)</label>
+              <select name="rule_page_type" class="form-select" onchange="this.form.submit()">
+                <option value="collection" <?= $selectedRulePageType === 'collection' ? 'selected' : '' ?>>Collection Page</option>
+                <option value="product" <?= $selectedRulePageType === 'product' ? 'selected' : '' ?>>Product Page</option>
+              </select>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold">2. Select <?= ucfirst($selectedRulePageType) ?> Handle (Dropdown)</label>
+              <select name="rule_target" class="form-select" onchange="this.form.submit()">
+                <?php foreach ($activeTargetDropdown as $optHandle): ?>
+                  <option value="<?= htmlspecialchars($optHandle) ?>" <?= $selectedRuleTarget === $optHandle ? 'selected' : '' ?>>
+                    <?= $optHandle === 'default' ? 'Default (All ' . ucfirst($selectedRulePageType) . ' Pages)' : htmlspecialchars($optHandle) ?>
+                  </option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+              <button type="submit" class="btn btn-outline-success w-100"><i class="bi bi-arrow-clockwise me-1"></i> Load Layout</button>
+            </div>
+          </form>
+
+          <form method="POST" action="index.php#sec-page-dropdown">
+            <input type="hidden" name="action" value="save_page_rule">
+            <input type="hidden" name="page_type" value="<?= htmlspecialchars($selectedRulePageType) ?>">
+            <input type="hidden" name="target_handle" value="<?= htmlspecialchars($selectedRuleTarget) ?>">
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <input type="text" name="custom_target_handle" class="form-control form-control-sm" placeholder="Optional: Enter new <?= $selectedRulePageType ?> handle to save rule for it">
+              </div>
+              <div class="col-md-6 d-flex align-items-center">
+                <small class="text-muted">Editing layout for: <strong><?= htmlspecialchars($selectedRulePageType) ?> → <?= htmlspecialchars($selectedRuleTarget) ?></strong></small>
+              </div>
+            </div>
+
+            <div id="pageRuleSortableList" class="sortable-list mb-3">
+              <?php foreach ($currentPageRules as $rule): ?>
+                <div class="sortable-row">
+                  <div class="d-flex align-items-center gap-3">
+                    <span class="drag-handle" title="Drag to reorder"><i class="bi bi-grip-vertical"></i></span>
+                    <input type="hidden" name="section_key[]" value="<?= htmlspecialchars($rule['section_key']) ?>">
+                    <input type="hidden" name="section_label[]" value="<?= htmlspecialchars($rule['section_label']) ?>">
+                    <div class="form-check form-switch m-0">
+                      <input class="form-check-input" type="checkbox" name="is_enabled[]" value="<?= htmlspecialchars($rule['section_key']) ?>" <?= !empty($rule['is_enabled']) ? 'checked' : '' ?>>
+                    </div>
+                    <div>
+                      <div class="fw-semibold"><?= htmlspecialchars($rule['section_label']) ?></div>
+                      <small class="text-muted">Key: <code><?= htmlspecialchars($rule['section_key']) ?></code></small>
+                    </div>
+                  </div>
+                  <span class="badge bg-light text-dark border">Drag / Toggle</span>
+                </div>
+              <?php endforeach; ?>
+            </div>
+
+            <button type="submit" class="btn-shopify"><i class="bi bi-check2 me-1"></i> Save <?= ucfirst($selectedRulePageType) ?> Page Layout</button>
+          </form>
+        </div>
+      </section>
+
       <!-- DRAGGABLE PAGE SECTIONS CONTAINER -->
       <div id="pageSectionsContainer">
         <?php foreach ($orderedSections as $secMeta): ?>
@@ -567,12 +846,17 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                           <small class="text-muted"><?= htmlspecialchars($b['redirect_type']) ?>: <?= htmlspecialchars($b['redirect_value']) ?></small>
                         </div>
                       </div>
-                      <form method="POST" class="m-0">
-                        <input type="hidden" name="action" value="delete_item">
-                        <input type="hidden" name="table" value="banners">
-                        <input type="hidden" name="id" value="<?= (int)$b['id'] ?>">
-                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                      </form>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn-edit-soft" data-table="banners" data-row='<?= htmlspecialchars(json_encode($b), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                          <i class="bi bi-pencil-square"></i> Edit
+                        </button>
+                        <form method="POST" class="m-0">
+                          <input type="hidden" name="action" value="delete_item">
+                          <input type="hidden" name="table" value="banners">
+                          <input type="hidden" name="id" value="<?= (int)$b['id'] ?>">
+                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                        </form>
+                      </div>
                     </div>
                   <?php endforeach; ?>
                 </div>
@@ -608,12 +892,17 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                           <small class="text-muted">Handle: <code><?= htmlspecialchars($c['shopify_collection_handle']) ?></code></small>
                         </div>
                       </div>
-                      <form method="POST" class="m-0">
-                        <input type="hidden" name="action" value="delete_item">
-                        <input type="hidden" name="table" value="curated_sections">
-                        <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
-                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                      </form>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn-edit-soft" data-table="curated_sections" data-row='<?= htmlspecialchars(json_encode($c), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                          <i class="bi bi-pencil-square"></i> Edit
+                        </button>
+                        <form method="POST" class="m-0">
+                          <input type="hidden" name="action" value="delete_item">
+                          <input type="hidden" name="table" value="curated_sections">
+                          <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
+                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                        </form>
+                      </div>
                     </div>
                   <?php endforeach; ?>
                 </div>
@@ -650,12 +939,17 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                           <small class="text-muted">Handle: <?= htmlspecialchars($item['collection_handle']) ?></small>
                         </div>
                       </div>
-                      <form method="POST" class="m-0">
-                        <input type="hidden" name="action" value="delete_item">
-                        <input type="hidden" name="table" value="collection_list">
-                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                      </form>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn-edit-soft" data-table="collection_list" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                          <i class="bi bi-pencil-square"></i> Edit
+                        </button>
+                        <form method="POST" class="m-0">
+                          <input type="hidden" name="action" value="delete_item">
+                          <input type="hidden" name="table" value="collection_list">
+                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                        </form>
+                      </div>
                     </div>
                   <?php endforeach; ?>
                 </div>
@@ -693,12 +987,17 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                           <small class="text-muted"><?= htmlspecialchars($item['description']) ?></small>
                         </div>
                       </div>
-                      <form method="POST" class="m-0">
-                        <input type="hidden" name="action" value="delete_item">
-                        <input type="hidden" name="table" value="multicolumn_items">
-                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                      </form>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn-edit-soft" data-table="multicolumn_items" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                          <i class="bi bi-pencil-square"></i> Edit
+                        </button>
+                        <form method="POST" class="m-0">
+                          <input type="hidden" name="action" value="delete_item">
+                          <input type="hidden" name="table" value="multicolumn_items">
+                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                        </form>
+                      </div>
                     </div>
                   <?php endforeach; ?>
                 </div>
@@ -734,12 +1033,17 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                           <small class="text-muted"><?= htmlspecialchars($item['custom_note']) ?></small>
                         </div>
                       </div>
-                      <form method="POST" class="m-0">
-                        <input type="hidden" name="action" value="delete_item">
-                        <input type="hidden" name="table" value="featured_products">
-                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                      </form>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn-edit-soft" data-table="featured_products" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                          <i class="bi bi-pencil-square"></i> Edit
+                        </button>
+                        <form method="POST" class="m-0">
+                          <input type="hidden" name="action" value="delete_item">
+                          <input type="hidden" name="table" value="featured_products">
+                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                        </form>
+                      </div>
                     </div>
                   <?php endforeach; ?>
                 </div>
@@ -776,12 +1080,17 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                           <small class="text-muted">Query: <?= htmlspecialchars($item['search_query']) ?></small>
                         </div>
                       </div>
-                      <form method="POST" class="m-0">
-                        <input type="hidden" name="action" value="delete_item">
-                        <input type="hidden" name="table" value="shop_by_brand">
-                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                      </form>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn-edit-soft" data-table="shop_by_brand" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                          <i class="bi bi-pencil-square"></i> Edit
+                        </button>
+                        <form method="POST" class="m-0">
+                          <input type="hidden" name="action" value="delete_item">
+                          <input type="hidden" name="table" value="shop_by_brand">
+                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                        </form>
+                      </div>
                     </div>
                   <?php endforeach; ?>
                 </div>
@@ -818,12 +1127,17 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                           <small class="text-muted">"<?= htmlspecialchars($item['review_text']) ?>"</small>
                         </div>
                       </div>
-                      <form method="POST" class="m-0">
-                        <input type="hidden" name="action" value="delete_item">
-                        <input type="hidden" name="table" value="testimonials">
-                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                      </form>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn-edit-soft" data-table="testimonials" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                          <i class="bi bi-pencil-square"></i> Edit
+                        </button>
+                        <form method="POST" class="m-0">
+                          <input type="hidden" name="action" value="delete_item">
+                          <input type="hidden" name="table" value="testimonials">
+                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                        </form>
+                      </div>
                     </div>
                   <?php endforeach; ?>
                 </div>
@@ -859,12 +1173,17 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                           <small class="text-muted"><?= htmlspecialchars($item['subtitle']) ?></small>
                         </div>
                       </div>
-                      <form method="POST" class="m-0">
-                        <input type="hidden" name="action" value="delete_item">
-                        <input type="hidden" name="table" value="usp_items">
-                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                        <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                      </form>
+                      <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn-edit-soft" data-table="usp_items" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                          <i class="bi bi-pencil-square"></i> Edit
+                        </button>
+                        <form method="POST" class="m-0">
+                          <input type="hidden" name="action" value="delete_item">
+                          <input type="hidden" name="table" value="usp_items">
+                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
+                        </form>
+                      </div>
                     </div>
                   <?php endforeach; ?>
                 </div>
@@ -878,6 +1197,28 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   </div>
 </div>
 
+<!-- UNIVERSAL EDIT MODAL -->
+<div class="modal fade" id="editItemModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <form method="POST">
+        <input type="hidden" name="action" value="edit_item">
+        <input type="hidden" name="table" id="editTableInput">
+        <input type="hidden" name="id" id="editIdInput">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="editModalTitle">Edit Item</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="editModalFields"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn-shopify"><i class="bi bi-check2 me-1"></i> Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const statusBadge = document.getElementById('orderSaveBadge');
@@ -887,7 +1228,107 @@ function setBadge(cls, html) {
   statusBadge.innerHTML = html;
 }
 
-// Reorder entire sections
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function openEditModal(btn) {
+  const table = btn.dataset.table;
+  const row = JSON.parse(btn.dataset.row || '{}');
+
+  document.getElementById('editTableInput').value = table;
+  document.getElementById('editIdInput').value = row.id || '';
+
+  const fieldsEl = document.getElementById('editModalFields');
+  const titleEl = document.getElementById('editModalTitle');
+  let html = '';
+
+  if (table === 'banners') {
+    titleEl.textContent = 'Edit Banner';
+    html = `
+      <div class="mb-3"><label class="form-label small fw-semibold">Title</label><input type="text" name="title" class="form-control" value="${escapeHtml(row.title)}" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Image URL</label><input type="text" name="image_url" class="form-control" value="${escapeHtml(row.image_url)}" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Redirect Type</label>
+        <select name="redirect_type" class="form-select">
+          <option value="collection" ${row.redirect_type === 'collection' ? 'selected' : ''}>Collection</option>
+          <option value="product" ${row.redirect_type === 'product' ? 'selected' : ''}>Product</option>
+          <option value="url" ${row.redirect_type === 'url' ? 'selected' : ''}>URL</option>
+        </select>
+      </div>
+      <div class="mb-2"><label class="form-label small fw-semibold">Handle / URL</label><input type="text" name="redirect_value" class="form-control" value="${escapeHtml(row.redirect_value)}"></div>
+    `;
+  } else if (table === 'curated_sections') {
+    titleEl.textContent = 'Edit Curated Section';
+    html = `
+      <div class="mb-3"><label class="form-label small fw-semibold">Section Title</label><input type="text" name="section_title" class="form-control" value="${escapeHtml(row.section_title)}" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Shopify Collection Handle</label><input type="text" name="shopify_collection_handle" class="form-control" value="${escapeHtml(row.shopify_collection_handle)}" required></div>
+      <div class="mb-2"><label class="form-label small fw-semibold">Badge Text</label><input type="text" name="badge_text" class="form-control" value="${escapeHtml(row.badge_text)}"></div>
+    `;
+  } else if (table === 'collection_list') {
+    titleEl.textContent = 'Edit Collection Item';
+    html = `
+      <div class="mb-3"><label class="form-label small fw-semibold">Collection Title</label><input type="text" name="title" class="form-control" value="${escapeHtml(row.title)}" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Collection Handle</label><input type="text" name="collection_handle" class="form-control" value="${escapeHtml(row.collection_handle)}" required></div>
+      <div class="mb-2"><label class="form-label small fw-semibold">Image URL</label><input type="text" name="image_url" class="form-control" value="${escapeHtml(row.image_url)}" required></div>
+    `;
+  } else if (table === 'multicolumn_items') {
+    titleEl.textContent = 'Edit Multicolumn Card';
+    html = `
+      <div class="mb-3"><label class="form-label small fw-semibold">Heading</label><input type="text" name="heading" class="form-control" value="${escapeHtml(row.heading)}" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Description</label><input type="text" name="description" class="form-control" value="${escapeHtml(row.description)}" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Image URL</label><input type="text" name="image_url" class="form-control" value="${escapeHtml(row.image_url)}" required></div>
+      <div class="mb-2"><label class="form-label small fw-semibold">Link / Handle</label><input type="text" name="link_url" class="form-control" value="${escapeHtml(row.link_url)}"></div>
+    `;
+  } else if (table === 'featured_products') {
+    titleEl.textContent = 'Edit Featured Product';
+    html = `
+      <div class="mb-3"><label class="form-label small fw-semibold">Shopify Product Handle</label><input type="text" name="product_handle" class="form-control" value="${escapeHtml(row.product_handle)}" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Badge Text</label><input type="text" name="badge_text" class="form-control" value="${escapeHtml(row.badge_text)}"></div>
+      <div class="mb-2"><label class="form-label small fw-semibold">Highlight Note</label><input type="text" name="custom_note" class="form-control" value="${escapeHtml(row.custom_note)}"></div>
+    `;
+  } else if (table === 'shop_by_brand') {
+    titleEl.textContent = 'Edit Brand';
+    html = `
+      <div class="mb-3"><label class="form-label small fw-semibold">Brand Name</label><input type="text" name="brand_name" class="form-control" value="${escapeHtml(row.brand_name)}" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Brand Logo URL</label><input type="text" name="logo_url" class="form-control" value="${escapeHtml(row.logo_url)}" required></div>
+      <div class="mb-2"><label class="form-label small fw-semibold">Filter / Search Query</label><input type="text" name="search_query" class="form-control" value="${escapeHtml(row.search_query)}" required></div>
+    `;
+  } else if (table === 'testimonials') {
+    titleEl.textContent = 'Edit Testimonial';
+    html = `
+      <div class="mb-3"><label class="form-label small fw-semibold">Customer Name</label><input type="text" name="customer_name" class="form-control" value="${escapeHtml(row.customer_name)}" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Location</label><input type="text" name="location" class="form-control" value="${escapeHtml(row.location)}"></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Rating (1-5)</label><input type="number" name="rating" min="1" max="5" class="form-control" value="${escapeHtml(row.rating || 5)}"></div>
+      <div class="mb-2"><label class="form-label small fw-semibold">Review Text</label><textarea name="review_text" class="form-control" rows="3" required>${escapeHtml(row.review_text)}</textarea></div>
+    `;
+  } else if (table === 'usp_items') {
+    titleEl.textContent = 'Edit USP Highlight';
+    html = `
+      <div class="mb-3"><label class="form-label small fw-semibold">USP Title</label><input type="text" name="title" class="form-control" value="${escapeHtml(row.title)}" required></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Subtitle</label><input type="text" name="subtitle" class="form-control" value="${escapeHtml(row.subtitle)}" required></div>
+      <div class="mb-2"><label class="form-label small fw-semibold">Icon Key</label><input type="text" name="icon_name" class="form-control" value="${escapeHtml(row.icon_name || 'verified')}"></div>
+    `;
+  }
+
+  fieldsEl.innerHTML = html;
+  const modal = new bootstrap.Modal(document.getElementById('editItemModal'));
+  modal.show();
+}
+
+// Reorder Collection / Product page rule sections
+const pageRuleList = document.getElementById('pageRuleSortableList');
+if (pageRuleList) {
+  new Sortable(pageRuleList, {
+    handle: '.drag-handle',
+    animation: 150
+  });
+}
+
+// Reorder entire home sections
 const sectionsContainer = document.getElementById('pageSectionsContainer');
 if (sectionsContainer) {
   new Sortable(sectionsContainer, {
@@ -920,7 +1361,7 @@ if (sectionsContainer) {
 }
 
 // Reorder rows inside each section
-document.querySelectorAll('.sortable-list').forEach((listEl) => {
+document.querySelectorAll('.sortable-list[data-table]').forEach((listEl) => {
   const tableName = listEl.dataset.table;
 
   new Sortable(listEl, {

@@ -85,6 +85,7 @@ try {
             ],
         ],
         'section_order' => $safeQuery('SELECT section_key, section_label, sort_order FROM page_sections ORDER BY sort_order ASC'),
+        'page_rules' => $safeQuery('SELECT page_type, target_handle, section_key, section_label, is_enabled, sort_order FROM page_section_rules ORDER BY sort_order ASC, id ASC'),
         'banners' => $safeQuery('SELECT * FROM banners ORDER BY sort_order ASC, id ASC'),
         'curated_sections' => $safeQuery('SELECT * FROM curated_sections ORDER BY sort_order ASC, id ASC'),
         'collection_list' => $safeQuery('SELECT * FROM collection_list ORDER BY sort_order ASC, id ASC'),
