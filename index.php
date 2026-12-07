@@ -89,6 +89,17 @@ $defaultPageRules = [
     ],
 ];
 
+$hasInstanceCol = false;
+$hasVisibleCol = false;
+try {
+    $cols = $pdo->query("SHOW COLUMNS FROM page_sections")->fetchAll();
+    foreach ($cols as $c) {
+        $f = strtolower((string)($c['Field'] ?? ''));
+        if ($f === 'instance_id') $hasInstanceCol = true;
+        if ($f === 'is_visible') $hasVisibleCol = true;
+    }
+} catch (Throwable $e) {}
+
 // AJAX: Save entire dashboard layout (order + visibility + deletions) on Save button click
 if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'save_dashboard_layout')) {
     header('Content-Type: application/json');
@@ -103,24 +114,35 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') ==
     try {
         $pdo->beginTransaction();
 
-        $keepIds = [];
-        $updSec = $pdo->prepare("UPDATE page_sections SET sort_order = :ord, is_visible = :vis WHERE instance_id = :inst");
-        foreach (array_values($sections) as $idx => $sec) {
-            $instId = trim((string)($sec['instance_id'] ?? ''));
-            if ($instId === '') continue;
-            $vis = !empty($sec['is_visible']) ? 1 : 0;
-            $keepIds[] = $instId;
-            $updSec->execute([
-                ':ord' => $idx + 1,
-                ':vis' => $vis,
-                ':inst' => $instId,
-            ]);
-        }
+        if ($hasInstanceCol) {
+            $keepIds = [];
+            $sql = $hasVisibleCol
+                ? "UPDATE page_sections SET sort_order = :ord, is_visible = :vis WHERE instance_id = :inst"
+                : "UPDATE page_sections SET sort_order = :ord WHERE instance_id = :inst";
+            $updSec = $pdo->prepare($sql);
 
-        if (!empty($keepIds)) {
-            $placeholders = implode(',', array_fill(0, count($keepIds), '?'));
-            $delStmt = $pdo->prepare("DELETE FROM page_sections WHERE instance_id NOT IN ($placeholders)");
-            $delStmt->execute($keepIds);
+            foreach (array_values($sections) as $idx => $sec) {
+                $instId = trim((string)($sec['instance_id'] ?? ''));
+                if ($instId === '') continue;
+                $vis = !empty($sec['is_visible']) ? 1 : 0;
+                $keepIds[] = $instId;
+                $params = [':ord' => $idx + 1, ':inst' => $instId];
+                if ($hasVisibleCol) $params[':vis'] = $vis;
+                $updSec->execute($params);
+            }
+
+            if (!empty($keepIds)) {
+                $placeholders = implode(',', array_fill(0, count($keepIds), '?'));
+                $delStmt = $pdo->prepare("DELETE FROM page_sections WHERE instance_id NOT IN ($placeholders)");
+                $delStmt->execute($keepIds);
+            }
+        } else {
+            $updByKey = $pdo->prepare("UPDATE page_sections SET sort_order = :ord WHERE section_key = :k");
+            foreach (array_values($sections) as $idx => $sec) {
+                $sKey = trim((string)($sec['section_key'] ?? ''));
+                if ($sKey === '') continue;
+                $updByKey->execute([':ord' => $idx + 1, ':k' => $sKey]);
+            }
         }
 
         if (is_array($itemOrders)) {
@@ -156,8 +178,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $newInstanceId = 'sec_' . $chosenKey . '_' . substr(bin2hex(random_bytes(4)), 0, 8);
             try {
                 $maxOrd = (int)$pdo->query("SELECT COALESCE(MAX(sort_order), 0) FROM page_sections")->fetchColumn();
-                $ins = $pdo->prepare("INSERT INTO page_sections (instance_id, section_key, section_label, is_visible, sort_order) VALUES (?, ?, ?, 1, ?)");
-                $ins->execute([$newInstanceId, $chosenKey, $label, $maxOrd + 1]);
+                if ($hasInstanceCol && $hasVisibleCol) {
+                    $ins = $pdo->prepare("INSERT INTO page_sections (instance_id, section_key, section_label, is_visible, sort_order) VALUES (?, ?, ?, 1, ?)");
+                    $ins->execute([$newInstanceId, $chosenKey, $label, $maxOrd + 1]);
+                } elseif ($hasInstanceCol) {
+                    $ins = $pdo->prepare("INSERT INTO page_sections (instance_id, section_key, section_label, sort_order) VALUES (?, ?, ?, ?)");
+                    $ins->execute([$newInstanceId, $chosenKey, $label, $maxOrd + 1]);
+                } else {
+                    $ins = $pdo->prepare("INSERT IGNORE INTO page_sections (section_key, section_label, sort_order) VALUES (?, ?, ?)");
+                    $ins->execute([$chosenKey, $label, $maxOrd + 1]);
+                }
                 $toast = 'New "' . $label . '" section added to dashboard!';
             } catch (Throwable $e) {
                 $toast = 'Could not add section block: ' . $e->getMessage();
@@ -851,6 +881,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
           <div
             class="sidebar-nav-item <?= $sVis ? '' : 'is-hidden-nav' ?>"
             data-sidebar-instance="<?= htmlspecialchars($sInst) ?>"
+            data-section-key="<?= htmlspecialchars($sKey) ?>"
             data-visible="<?= $sVis ? '1' : '0' ?>"
           >
             <span class="sidebar-drag" title="Drag up/down"><i class="bi bi-grip-vertical"></i></span>
@@ -897,14 +928,14 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <div class="topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
           <h4 class="fw-bold mb-1">Storefront & Page Sections Studio</h4>
-          <div class="text-muted small">Reorder, hide/show, or delete sections on the left, then click <strong>Save</strong> to apply changes.</div>
+          <div class="text-muted small">Drag, hide/show, or delete sections on the left; <strong>Save</strong> appears when changes are made.</div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <input type="text" id="quickFilterInput" class="form-control form-control-sm" style="width:170px;" placeholder="Filter items...">
           <button type="button" class="btn btn-sm btn-outline-accent" data-bs-toggle="modal" data-bs-target="#addSectionModal">
             <i class="bi bi-plus-lg"></i> Add Section
           </button>
-          <button type="button" id="saveDashboardBtn" class="btn btn-sm btn-shopify" onclick="saveDashboardLayout()">
+          <button type="button" id="saveDashboardBtn" class="btn btn-sm btn-shopify" style="display: none;" onclick="saveDashboardLayout()">
             <i class="bi bi-floppy me-1"></i> Save
           </button>
           <div id="orderSaveBadge" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
@@ -1414,13 +1445,19 @@ function setBadge(cls, html) {
 function markUnsaved() {
   hasUnsavedChanges = true;
   setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-exclamation-circle"></i> Unsaved');
-  if (saveBtn) saveBtn.classList.add('btn-save-dirty');
+  if (saveBtn) {
+    saveBtn.style.display = 'inline-block';
+    saveBtn.classList.add('btn-save-dirty');
+  }
 }
 
 function markSaved() {
   hasUnsavedChanges = false;
   setBadge('bg-success-subtle text-success border border-success-subtle', '<i class="bi bi-check-circle"></i> Saved');
-  if (saveBtn) saveBtn.classList.remove('btn-save-dirty');
+  if (saveBtn) {
+    saveBtn.style.display = 'none';
+    saveBtn.classList.remove('btn-save-dirty');
+  }
 }
 
 function escapeHtml(str) {
@@ -1496,7 +1533,7 @@ function deleteSectionFromSidebar(instanceId) {
     alert('Kam se kam ek section rehna zaroori hai.');
     return;
   }
-  if (!confirm('Kya aap is section ko delete karna chahte hain? (Top par Save click karne par permanent delete hoga)')) {
+  if (!confirm('Kya aap is section ko delete karna chahte hain? (Save click karne par permanent delete hoga)')) {
     return;
   }
 
@@ -1532,6 +1569,7 @@ async function saveDashboardLayout() {
   const sectionsPayload = Array.from(sidebarNav.querySelectorAll(':scope > .sidebar-nav-item[data-sidebar-instance]'))
     .map(item => ({
       instance_id: item.dataset.sidebarInstance,
+      section_key: item.dataset.sectionKey || '',
       is_visible: item.dataset.visible === '1' ? 1 : 0
     }));
 
@@ -1560,10 +1598,14 @@ async function saveDashboardLayout() {
     if (data.ok) {
       markSaved();
     } else {
+      console.error('Save error:', data.error);
       setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Save Failed');
+      alert('Save Failed: ' + (data.error || 'Unknown error'));
     }
   } catch (err) {
+    console.error('Network/JSON error:', err);
     setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Save Failed');
+    alert('Save Failed: ' + err.message);
   }
 }
 

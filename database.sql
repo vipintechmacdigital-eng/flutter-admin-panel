@@ -21,6 +21,19 @@ CREATE TABLE IF NOT EXISTS page_sections (
     sort_order INT NOT NULL DEFAULT 0
 );
 
+ALTER TABLE page_sections
+    ADD COLUMN IF NOT EXISTS id INT AUTO_INCREMENT PRIMARY KEY FIRST,
+    ADD COLUMN IF NOT EXISTS instance_id VARCHAR(80) NULL AFTER id,
+    ADD COLUMN IF NOT EXISTS is_visible TINYINT(1) NOT NULL DEFAULT 1 AFTER section_label;
+
+UPDATE page_sections
+SET instance_id = CONCAT(section_key, '_default_', id)
+WHERE instance_id IS NULL OR instance_id = '';
+
+ALTER TABLE page_sections
+    MODIFY COLUMN instance_id VARCHAR(80) NOT NULL,
+    ADD UNIQUE KEY IF NOT EXISTS uniq_instance_id (instance_id);
+
 INSERT IGNORE INTO page_sections (instance_id, section_key, section_label, is_visible, sort_order) VALUES
 ('sec_banners_1', 'banners', 'Home Screen Banners', 1, 1),
 ('sec_curated_1', 'curated_sections', 'Curated Shopify Collections', 1, 2),
