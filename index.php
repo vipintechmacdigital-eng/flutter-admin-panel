@@ -246,141 +246,133 @@ function applyItemInsert(PDO $pdo, string $table, array $data, int $sortOrder = 
     return (int)$pdo->lastInsertId();
 }
 
-// AJAX: Commit all staged changes ONLY when top Save button is clicked
-if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'commit_all_changes')) {
-    header('Content-Type: application/json');
-    $sections = json_decode($_POST['sections'] ?? '[]', true);
-    $itemOrders = json_decode($_POST['item_orders'] ?? '{}', true);
-    $additions = json_decode($_POST['additions'] ?? '[]', true);
-    $edits = json_decode($_POST['edits'] ?? '[]', true);
-    $deletions = json_decode($_POST['deletions'] ?? '[]', true);
-
-    try {
-        $pdo->beginTransaction();
-
-        // 1. Insert new section blocks added via + Add Section
-        if (is_array($sections)) {
-            foreach ($sections as $sec) {
-                if (!empty($sec['is_new']) && !empty($sec['instance_id']) && !empty($sec['section_key'])) {
-                    $sKey = trim((string)$sec['section_key']);
-                    $sInst = trim((string)$sec['instance_id']);
-                    $sLbl = trim((string)($sec['section_label'] ?? ($sectionTemplates[$sKey] ?? $sKey)));
-                    $sVis = !empty($sec['is_visible']) ? 1 : 0;
-                    if (array_key_exists($sKey, $sectionTemplates) && $hasInstanceCol) {
-                        if ($hasVisibleCol) {
-                            $pdo->prepare("INSERT IGNORE INTO page_sections (instance_id, section_key, section_label, is_visible, sort_order) VALUES (?, ?, ?, ?, 999)")
-                                ->execute([$sInst, $sKey, $sLbl, $sVis]);
-                        } else {
-                            $pdo->prepare("INSERT IGNORE INTO page_sections (instance_id, section_key, section_label, sort_order) VALUES (?, ?, ?, 999)")
-                                ->execute([$sInst, $sKey, $sLbl]);
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. Sync section order & visibility & deletions
-        if (is_array($sections) && !empty($sections)) {
-            if ($hasInstanceCol) {
-                $keepIds = [];
-                $sql = $hasVisibleCol
-                    ? "UPDATE page_sections SET sort_order = :ord, is_visible = :vis WHERE instance_id = :inst"
-                    : "UPDATE page_sections SET sort_order = :ord WHERE instance_id = :inst";
-                $updSec = $pdo->prepare($sql);
-
-                foreach (array_values($sections) as $idx => $sec) {
-                    $instId = trim((string)($sec['instance_id'] ?? ''));
-                    if ($instId === '') continue;
-                    $vis = !empty($sec['is_visible']) ? 1 : 0;
-                    $keepIds[] = $instId;
-                    $params = [':ord' => $idx + 1, ':inst' => $instId];
-                    if ($hasVisibleCol) $params[':vis'] = $vis;
-                    $updSec->execute($params);
-                }
-
-                if (!empty($keepIds)) {
-                    $placeholders = implode(',', array_fill(0, count($keepIds), '?'));
-                    $delStmt = $pdo->prepare("DELETE FROM page_sections WHERE instance_id NOT IN ($placeholders)");
-                    $delStmt->execute($keepIds);
-                }
-            } else {
-                $updByKey = $pdo->prepare("UPDATE page_sections SET sort_order = :ord WHERE section_key = :k");
-                foreach (array_values($sections) as $idx => $sec) {
-                    $sKey = trim((string)($sec['section_key'] ?? ''));
-                    if ($sKey === '') continue;
-                    $updByKey->execute([':ord' => $idx + 1, ':k' => $sKey]);
-                }
-            }
-        }
-
-        // 3. Apply pending additions (map tempId -> real DB id)
-        $tempIdMap = [];
-        if (is_array($additions)) {
-            foreach ($additions as $add) {
-                $table = $add['table'] ?? '';
-                if (!in_array($table, $allowedTables, true)) continue;
-                $realId = applyItemInsert($pdo, $table, $add['data'] ?? [], 999);
-                if (!empty($add['temp_id']) && $realId > 0) {
-                    $tempIdMap[$add['temp_id']] = $realId;
-                }
-            }
-        }
-
-        // 4. Apply pending edits
-        if (is_array($edits)) {
-            foreach ($edits as $ed) {
-                $table = $ed['table'] ?? '';
-                $rawId = $ed['id'] ?? '';
-                $id = isset($tempIdMap[$rawId]) ? $tempIdMap[$rawId] : (int)$rawId;
-                if ($id > 0 && in_array($table, $allowedTables, true)) {
-                    applyItemEdit($pdo, $table, $id, $ed['data'] ?? []);
-                }
-            }
-        }
-
-        // 5. Apply pending deletions
-        if (is_array($deletions)) {
-            foreach ($deletions as $del) {
-                $table = $del['table'] ?? '';
-                $rawId = $del['id'] ?? '';
-                if (!in_array($table, $allowedTables, true)) continue;
-                if (isset($tempIdMap[$rawId])) {
-                    $id = $tempIdMap[$rawId];
-                    $pdo->prepare("DELETE FROM {$table} WHERE id = :id")->execute([':id' => $id]);
-                } elseif (is_numeric($rawId) && (int)$rawId > 0) {
-                    $pdo->prepare("DELETE FROM {$table} WHERE id = :id")->execute([':id' => (int)$rawId]);
-                }
-            }
-        }
-
-        // 6. Apply item sort orders
-        if (is_array($itemOrders)) {
-            foreach ($itemOrders as $table => $ids) {
-                if (!in_array($table, $allowedTables, true) || !is_array($ids)) continue;
-                $updRow = $pdo->prepare("UPDATE {$table} SET sort_order = :ord WHERE id = :id");
-                foreach (array_values($ids) as $idx => $rawId) {
-                    $id = isset($tempIdMap[$rawId]) ? $tempIdMap[$rawId] : (int)$rawId;
-                    if ($id > 0) {
-                        $updRow->execute([':ord' => $idx + 1, ':id' => $id]);
-                    }
-                }
-            }
-        }
-
-        $pdo->commit();
-        echo json_encode(['ok' => true, 'temp_id_map' => $tempIdMap]);
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
-    }
-    exit;
-}
-
 $toast = '';
 $toastType = 'success';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'commit_all_changes_form') {
+        $sections = json_decode($_POST['sections_json'] ?? '[]', true);
+        $itemOrders = json_decode($_POST['item_orders_json'] ?? '{}', true);
+        $additions = json_decode($_POST['additions_json'] ?? '[]', true);
+        $edits = json_decode($_POST['edits_json'] ?? '[]', true);
+        $deletions = json_decode($_POST['deletions_json'] ?? '[]', true);
+
+        try {
+            $pdo->beginTransaction();
+
+            if (is_array($sections)) {
+                foreach ($sections as $sec) {
+                    if (!empty($sec['is_new']) && !empty($sec['instance_id']) && !empty($sec['section_key'])) {
+                        $sKey = trim((string)$sec['section_key']);
+                        $sInst = trim((string)$sec['instance_id']);
+                        $sLbl = trim((string)($sec['section_label'] ?? ($sectionTemplates[$sKey] ?? $sKey)));
+                        $sVis = !empty($sec['is_visible']) ? 1 : 0;
+                        if (array_key_exists($sKey, $sectionTemplates) && $hasInstanceCol) {
+                            if ($hasVisibleCol) {
+                                $pdo->prepare("INSERT IGNORE INTO page_sections (instance_id, section_key, section_label, is_visible, sort_order) VALUES (?, ?, ?, ?, 999)")
+                                    ->execute([$sInst, $sKey, $sLbl, $sVis]);
+                            } else {
+                                $pdo->prepare("INSERT IGNORE INTO page_sections (instance_id, section_key, section_label, sort_order) VALUES (?, ?, ?, 999)")
+                                    ->execute([$sInst, $sKey, $sLbl]);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (is_array($sections) && !empty($sections)) {
+                if ($hasInstanceCol) {
+                    $keepIds = [];
+                    $sql = $hasVisibleCol
+                        ? "UPDATE page_sections SET sort_order = :ord, is_visible = :vis WHERE instance_id = :inst"
+                        : "UPDATE page_sections SET sort_order = :ord WHERE instance_id = :inst";
+                    $updSec = $pdo->prepare($sql);
+
+                    foreach (array_values($sections) as $idx => $sec) {
+                        $instId = trim((string)($sec['instance_id'] ?? ''));
+                        if ($instId === '') continue;
+                        $vis = !empty($sec['is_visible']) ? 1 : 0;
+                        $keepIds[] = $instId;
+                        $params = [':ord' => $idx + 1, ':inst' => $instId];
+                        if ($hasVisibleCol) $params[':vis'] = $vis;
+                        $updSec->execute($params);
+                    }
+
+                    if (!empty($keepIds)) {
+                        $placeholders = implode(',', array_fill(0, count($keepIds), '?'));
+                        $delStmt = $pdo->prepare("DELETE FROM page_sections WHERE instance_id NOT IN ($placeholders)");
+                        $delStmt->execute($keepIds);
+                    }
+                } else {
+                    $updByKey = $pdo->prepare("UPDATE page_sections SET sort_order = :ord WHERE section_key = :k");
+                    foreach (array_values($sections) as $idx => $sec) {
+                        $sKey = trim((string)($sec['section_key'] ?? ''));
+                        if ($sKey === '') continue;
+                        $updByKey->execute([':ord' => $idx + 1, ':k' => $sKey]);
+                    }
+                }
+            }
+
+            $tempIdMap = [];
+            if (is_array($additions)) {
+                foreach ($additions as $add) {
+                    $table = $add['table'] ?? '';
+                    if (!in_array($table, $allowedTables, true)) continue;
+                    $realId = applyItemInsert($pdo, $table, $add['data'] ?? [], 999);
+                    if (!empty($add['temp_id']) && $realId > 0) {
+                        $tempIdMap[$add['temp_id']] = $realId;
+                    }
+                }
+            }
+
+            if (is_array($edits)) {
+                foreach ($edits as $ed) {
+                    $table = $ed['table'] ?? '';
+                    $rawId = $ed['id'] ?? '';
+                    $id = isset($tempIdMap[$rawId]) ? $tempIdMap[$rawId] : (int)$rawId;
+                    if ($id > 0 && in_array($table, $allowedTables, true)) {
+                        applyItemEdit($pdo, $table, $id, $ed['data'] ?? []);
+                    }
+                }
+            }
+
+            if (is_array($deletions)) {
+                foreach ($deletions as $del) {
+                    $table = $del['table'] ?? '';
+                    $rawId = $del['id'] ?? '';
+                    if (!in_array($table, $allowedTables, true)) continue;
+                    if (isset($tempIdMap[$rawId])) {
+                        $id = $tempIdMap[$rawId];
+                        $pdo->prepare("DELETE FROM {$table} WHERE id = :id")->execute([':id' => $id]);
+                    } elseif (is_numeric($rawId) && (int)$rawId > 0) {
+                        $pdo->prepare("DELETE FROM {$table} WHERE id = :id")->execute([':id' => (int)$rawId]);
+                    }
+                }
+            }
+
+            if (is_array($itemOrders)) {
+                foreach ($itemOrders as $table => $ids) {
+                    if (!in_array($table, $allowedTables, true) || !is_array($ids)) continue;
+                    $updRow = $pdo->prepare("UPDATE {$table} SET sort_order = :ord WHERE id = :id");
+                    foreach (array_values($ids) as $idx => $rawId) {
+                        $id = isset($tempIdMap[$rawId]) ? $tempIdMap[$rawId] : (int)$rawId;
+                        if ($id > 0) {
+                            $updRow->execute([':ord' => $idx + 1, ':id' => $id]);
+                        }
+                    }
+                }
+            }
+
+            $pdo->commit();
+            $toast = 'All dashboard changes saved!';
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $toast = 'Save failed: ' . $e->getMessage();
+            $toastType = 'danger';
+        }
+    }
 
     if ($action === 'save_page_rule') {
         $pageType = ($_POST['page_type'] ?? 'collection') === 'product' ? 'product' : 'collection';
@@ -943,6 +935,16 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
           <button type="button" class="btn btn-sm btn-outline-accent" data-bs-toggle="modal" data-bs-target="#addSectionModal">
             <i class="bi bi-plus-lg"></i> Add Section
           </button>
+
+          <form id="commitLayoutForm" method="POST" action="index.php" style="display:none;">
+            <input type="hidden" name="action" value="commit_all_changes_form">
+            <input type="hidden" name="sections_json" id="formSectionsJson">
+            <input type="hidden" name="item_orders_json" id="formItemOrdersJson">
+            <input type="hidden" name="additions_json" id="formAdditionsJson">
+            <input type="hidden" name="edits_json" id="formEditsJson">
+            <input type="hidden" name="deletions_json" id="formDeletionsJson">
+          </form>
+
           <button type="button" id="saveDashboardBtn" class="btn btn-sm btn-shopify" style="display: none;" onclick="commitAllChanges()">
             <i class="bi bi-floppy me-1"></i> Save
           </button>
@@ -1352,7 +1354,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   </div>
 </div>
 
-<!-- ADD SECTION MODAL (Staged until Save button is clicked) -->
+<!-- ADD SECTION MODAL -->
 <div class="modal fade" id="addSectionModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rounded-4 border-0 shadow">
@@ -1384,7 +1386,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   </div>
 </div>
 
-<!-- UNIVERSAL EDIT MODAL (Staged until Save button is clicked) -->
+<!-- UNIVERSAL EDIT MODAL -->
 <div class="modal fade" id="editItemModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rounded-4 border-0 shadow">
@@ -1432,18 +1434,6 @@ function markUnsaved() {
   if (saveBtn) {
     saveBtn.style.display = 'inline-block';
     saveBtn.classList.add('btn-save-dirty');
-  }
-}
-
-function markSaved() {
-  hasUnsavedChanges = false;
-  pendingState.additions = [];
-  pendingState.edits = {};
-  pendingState.deletions = [];
-  setBadge('bg-success-subtle text-success border border-success-subtle', '<i class="bi bi-check-circle"></i> Saved');
-  if (saveBtn) {
-    saveBtn.style.display = 'none';
-    saveBtn.classList.remove('btn-save-dirty');
   }
 }
 
@@ -1624,12 +1614,6 @@ function buildRowElement(table, row) {
       </button>
     </div>
   `;
-
-  const handle = div.querySelector('.drag-handle');
-  const listEl = div.closest('.sortable-list');
-  if (handle && listEl && typeof Sortable !== 'undefined') {
-    // Sortable already observes children dynamically
-  }
   return div;
 }
 
@@ -1906,9 +1890,10 @@ if (draftEditItemForm) {
   });
 }
 
-async function commitAllChanges() {
+function commitAllChanges() {
   const sidebarNav = document.getElementById('unifiedSidebarNav');
-  if (!sidebarNav) return;
+  const form = document.getElementById('commitLayoutForm');
+  if (!sidebarNav || !form) return;
 
   const sectionsPayload = Array.from(sidebarNav.querySelectorAll(':scope > .sidebar-nav-item[data-sidebar-instance]'))
     .map(item => ({
@@ -1927,45 +1912,15 @@ async function commitAllChanges() {
     }
   });
 
+  document.getElementById('formSectionsJson').value = JSON.stringify(sectionsPayload);
+  document.getElementById('formItemOrdersJson').value = JSON.stringify(itemOrders);
+  document.getElementById('formAdditionsJson').value = JSON.stringify(pendingState.additions);
+  document.getElementById('formEditsJson').value = JSON.stringify(Object.values(pendingState.edits));
+  document.getElementById('formDeletionsJson').value = JSON.stringify(pendingState.deletions);
+
+  hasUnsavedChanges = false;
   setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-arrow-repeat"></i> Saving...');
-
-  const formData = new URLSearchParams();
-  formData.append('ajax_action', 'commit_all_changes');
-  formData.append('sections', JSON.stringify(sectionsPayload));
-  formData.append('item_orders', JSON.stringify(itemOrders));
-  formData.append('additions', JSON.stringify(pendingState.additions));
-  formData.append('edits', JSON.stringify(Object.values(pendingState.edits)));
-  formData.append('deletions', JSON.stringify(pendingState.deletions));
-
-  try {
-    const res = await fetch('index.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: formData.toString()
-    });
-    const data = await res.json();
-    if (data.ok) {
-      if (data.temp_id_map) {
-        Object.entries(data.temp_id_map).forEach(([tmpId, realId]) => {
-          document.querySelectorAll(`.sortable-row[data-id="${CSS.escape(tmpId)}"]`).forEach((el) => {
-            el.dataset.id = String(realId);
-            const eb = el.querySelector('.btn-edit-soft');
-            if (eb) eb.dataset.id = String(realId);
-          });
-        });
-      }
-      document.querySelectorAll('#unifiedSidebarNav > .sidebar-nav-item[data-is-new="1"]').forEach((el) => {
-        delete el.dataset.isNew;
-      });
-      markSaved();
-    } else {
-      setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Save Failed');
-      alert('Save Failed: ' + (data.error || 'Unknown error'));
-    }
-  } catch (err) {
-    setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Save Failed');
-    alert('Save Failed: ' + err.message);
-  }
+  form.submit();
 }
 
 const quickFilter = document.getElementById('quickFilterInput');
