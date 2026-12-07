@@ -13,20 +13,23 @@ CREATE TABLE IF NOT EXISTS app_config (
 INSERT IGNORE INTO app_config (id) VALUES (1);
 
 CREATE TABLE IF NOT EXISTS page_sections (
-    section_key VARCHAR(60) PRIMARY KEY,
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    instance_id VARCHAR(80) NOT NULL UNIQUE,
+    section_key VARCHAR(60) NOT NULL,
     section_label VARCHAR(120) NOT NULL,
+    is_visible TINYINT(1) NOT NULL DEFAULT 1,
     sort_order INT NOT NULL DEFAULT 0
 );
 
-INSERT IGNORE INTO page_sections (section_key, section_label, sort_order) VALUES
-('banners', 'Home Screen Banners', 1),
-('curated_sections', 'Curated Shopify Collections', 2),
-('collection_list', '1. Collection List', 3),
-('multicolumn_items', '2. Multicolumn', 4),
-('featured_products', '3. Featured Product', 5),
-('shop_by_brand', '4. Shop by Brand', 6),
-('testimonials', '5. Testimonial', 7),
-('usp_items', '6. USP Section', 8);
+INSERT IGNORE INTO page_sections (instance_id, section_key, section_label, is_visible, sort_order) VALUES
+('sec_banners_1', 'banners', 'Home Screen Banners', 1, 1),
+('sec_curated_1', 'curated_sections', 'Curated Shopify Collections', 1, 2),
+('sec_col_list_1', 'collection_list', '1. Collection List', 1, 3),
+('sec_multicolumn_1', 'multicolumn_items', '2. Multicolumn', 1, 4),
+('sec_feat_prod_1', 'featured_products', '3. Featured Product', 1, 5),
+('sec_brand_1', 'shop_by_brand', '4. Shop by Brand', 1, 6),
+('sec_testimonial_1', 'testimonials', '5. Testimonial', 1, 7),
+('sec_usp_1', 'usp_items', '6. USP Section', 1, 8);
 
 CREATE TABLE IF NOT EXISTS banners (
     id INT AUTO_INCREMENT PRIMARY KEY,

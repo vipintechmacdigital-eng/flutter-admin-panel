@@ -69,6 +69,11 @@ try {
         }
     };
 
+    $visibleSections = $safeQuery('SELECT instance_id, section_key, section_label, is_visible, sort_order FROM page_sections WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+    if (empty($visibleSections)) {
+        $visibleSections = $safeQuery('SELECT section_key, section_label, sort_order FROM page_sections ORDER BY sort_order ASC, id ASC');
+    }
+
     echo json_encode([
         'success' => true,
         'status' => true,
@@ -84,7 +89,7 @@ try {
                 'action_url' => isset($cfg['popup_action_url']) ? $cfg['popup_action_url'] : '',
             ],
         ],
-        'section_order' => $safeQuery('SELECT section_key, section_label, sort_order FROM page_sections ORDER BY sort_order ASC'),
+        'section_order' => $visibleSections,
         'page_rules' => $safeQuery('SELECT page_type, target_handle, section_key, section_label, is_enabled, sort_order FROM page_section_rules ORDER BY sort_order ASC, id ASC'),
         'banners' => $safeQuery('SELECT * FROM banners ORDER BY sort_order ASC, id ASC'),
         'curated_sections' => $safeQuery('SELECT * FROM curated_sections ORDER BY sort_order ASC, id ASC'),
