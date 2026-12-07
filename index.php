@@ -161,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $maxOrd = (int)$pdo->query("SELECT COALESCE(MAX(sort_order), 0) FROM page_sections")->fetchColumn();
                 $ins = $pdo->prepare("INSERT INTO page_sections (instance_id, section_key, section_label, is_visible, sort_order) VALUES (?, ?, ?, 1, ?)");
                 $ins->execute([$newInstanceId, $chosenKey, $label, $maxOrd + 1]);
-                $toast = 'New "' . $label . '" section added to dashboard & sidebar!';
+                $toast = 'New "' . $label . '" section added to dashboard!';
             } catch (Throwable $e) {
                 $toast = 'Could not add section block: ' . $e->getMessage();
                 $toastType = 'danger';
@@ -565,22 +565,25 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     color: var(--text-main);
     font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     letter-spacing: -0.01em;
+    overflow-x: hidden;
   }
   .sidebar {
     position: sticky;
     top: 0;
     height: 100vh;
     overflow-y: auto;
+    overflow-x: hidden;
     background: var(--bg-card);
     border-right: 1px solid var(--border);
   }
   .sidebar-nav-item {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    border-radius: 10px;
-    padding: 4px 6px 4px 10px;
-    margin-bottom: 3px;
+    gap: 4px;
+    border-radius: 9px;
+    padding: 3px 6px;
+    margin-bottom: 2px;
+    max-width: 100%;
     transition: all 0.14s ease;
   }
   .sidebar-nav-item:hover,
@@ -590,21 +593,34 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   .sidebar-nav-item.is-hidden-nav {
     opacity: 0.55;
   }
+  .sidebar-drag {
+    cursor: grab;
+    color: #94a3b8;
+    font-size: 0.85rem;
+    padding: 2px;
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .sidebar-drag:active {
+    cursor: grabbing;
+    color: var(--accent);
+  }
   .sidebar-nav-link {
     color: #334155;
     text-decoration: none;
-    font-size: 0.86rem;
+    font-size: 0.83rem;
     font-weight: 500;
     display: flex;
     align-items: center;
-    gap: 9px;
-    flex: 1;
+    gap: 6px;
+    flex: 1 1 auto;
     min-width: 0;
-    padding: 5px 4px;
+    padding: 5px 2px;
+    overflow: hidden;
   }
   .sidebar-nav-link i {
     color: #64748b;
-    font-size: 0.96rem;
+    font-size: 0.92rem;
     flex-shrink: 0;
   }
   .sidebar-nav-link span {
@@ -623,13 +639,14 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     background: transparent;
     border: none;
     color: #475569;
-    padding: 4px 7px;
-    border-radius: 7px;
-    font-size: 0.92rem;
+    padding: 3px 4px;
+    border-radius: 6px;
+    font-size: 0.88rem;
     line-height: 1;
     cursor: pointer;
     transition: 0.14s ease;
     flex-shrink: 0;
+    margin-left: auto;
   }
   .sidebar-eye-btn:hover {
     background: rgba(36, 107, 83, 0.14);
@@ -639,12 +656,12 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     color: #dc2626;
   }
   .brand-logo-wrap {
-    padding: 10px 8px 16px;
+    padding: 8px 6px 14px;
     border-bottom: 1px solid var(--border);
     margin-bottom: 14px;
   }
   .brand-logo-img {
-    max-height: 44px;
+    max-height: 42px;
     max-width: 100%;
     width: auto;
     object-fit: contain;
@@ -733,25 +750,6 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     border-color: var(--accent);
     color: #fff;
   }
-  .btn-eye-toggle {
-    background: #f8fafc;
-    color: #334155;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 5px 10px;
-    font-size: 0.85rem;
-    transition: 0.14s ease;
-  }
-  .btn-eye-toggle:hover {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .btn-eye-toggle.is-closed {
-    background: #fef2f2;
-    border-color: #fecaca;
-    color: #dc2626;
-  }
   .text-accent {
     color: var(--accent) !important;
   }
@@ -817,13 +815,6 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     cursor: grabbing;
     color: var(--accent);
   }
-  .section-drag-handle {
-    background: var(--bg-subtle);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    color: #475569;
-    padding: 5px 9px;
-  }
   .thumb-img {
     width: 48px;
     height: 48px;
@@ -867,25 +858,25 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
       </div>
 
-      <div class="d-flex align-items-center justify-content-between px-2 mb-2">
+      <div class="d-flex align-items-center justify-content-between px-1 mb-2">
         <span class="text-uppercase text-muted fw-bold" style="font-size:11px;letter-spacing:.7px;">Dashboard</span>
-        <span class="badge bg-light text-muted border" style="font-size:10px;">Sections & Eye</span>
+        <span class="badge bg-light text-muted border" style="font-size:10px;">Drag & Eye</span>
       </div>
 
-      <nav class="nav flex-column mb-3" id="unifiedSidebarNav">
-        <div class="sidebar-nav-item">
-          <a class="sidebar-nav-link" href="#sec-config" onclick="scrollToSection(event, 'sec-config')">
-            <i class="bi bi-sliders"></i>
-            <span>App Config & Popup</span>
-          </a>
-        </div>
-        <div class="sidebar-nav-item">
-          <a class="sidebar-nav-link" href="#sec-page-dropdown" onclick="scrollToSection(event, 'sec-page-dropdown')">
-            <i class="bi bi-ui-checks-grid"></i>
-            <span>Collection & Product</span>
-          </a>
-        </div>
+      <div class="sidebar-nav-item">
+        <a class="sidebar-nav-link" href="#sec-config" onclick="scrollToSection(event, 'sec-config')">
+          <i class="bi bi-sliders"></i>
+          <span>App Config & Popup</span>
+        </a>
+      </div>
+      <div class="sidebar-nav-item mb-2">
+        <a class="sidebar-nav-link" href="#sec-page-dropdown" onclick="scrollToSection(event, 'sec-page-dropdown')">
+          <i class="bi bi-ui-checks-grid"></i>
+          <span>Collection & Product</span>
+        </a>
+      </div>
 
+      <div id="unifiedSidebarNav" class="mb-3">
         <?php foreach ($orderedSections as $secMeta): ?>
           <?php
             $sKey = $secMeta['section_key'];
@@ -896,6 +887,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
             $sIcon = $sectionIcons[$sKey] ?? 'bi-layers';
           ?>
           <div class="sidebar-nav-item <?= $sVis ? '' : 'is-hidden-nav' ?>" data-sidebar-instance="<?= htmlspecialchars($sInst) ?>">
+            <span class="sidebar-drag" title="Drag up/down to reorder"><i class="bi bi-grip-vertical"></i></span>
             <a class="sidebar-nav-link" href="#<?= htmlspecialchars($sDomId) ?>" onclick="scrollToSection(event, '<?= htmlspecialchars($sDomId) ?>')">
               <i class="bi <?= htmlspecialchars($sIcon) ?>"></i>
               <span title="<?= htmlspecialchars($sLabel) ?>"><?= htmlspecialchars($sLabel) ?></span>
@@ -910,7 +902,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
             </button>
           </div>
         <?php endforeach; ?>
-      </nav>
+      </div>
 
       <div class="border-top pt-3 px-1 d-grid gap-2">
         <button type="button" class="btn btn-sm btn-shopify" data-bs-toggle="modal" data-bs-target="#addSectionModal">
@@ -929,7 +921,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <div class="topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
           <h4 class="fw-bold mb-1">Storefront & Page Sections Studio</h4>
-          <div class="text-muted small">Click any item in the left Dashboard menu to jump to that section, toggle the eye icon to hide/show in app, or use <strong>+ Add Section</strong>.</div>
+          <div class="text-muted small">Drag sections on the left Dashboard to reorder, click to jump, toggle eye to hide/show, or use <strong>+ Add Section</strong>.</div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <button type="button" class="btn btn-sm btn-shopify" data-bs-toggle="modal" data-bs-target="#addSectionModal">
@@ -1101,7 +1093,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
       </section>
 
-      <!-- DRAGGABLE PAGE SECTIONS CONTAINER -->
+      <!-- PAGE SECTIONS CONTAINER (Synced with Dashboard sidebar order) -->
       <div id="pageSectionsContainer">
         <?php foreach ($orderedSections as $secMeta): ?>
           <?php
@@ -1116,7 +1108,6 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
           <section id="<?= htmlspecialchars($domId) ?>" data-instance-id="<?= htmlspecialchars($instId) ?>" data-section-key="<?= htmlspecialchars($secKey) ?>" class="dash-card <?= $isVis ? '' : 'section-hidden' ?>">
             <div class="dash-card-header">
               <div class="d-flex align-items-center gap-2">
-                <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
                 <span class="section-title-badge"><i class="bi <?= htmlspecialchars($secIcon) ?>"></i></span>
                 <div>
                   <div class="fw-bold"><?= htmlspecialchars($secLabel) ?></div>
@@ -1125,9 +1116,6 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               </div>
               <div class="d-flex align-items-center gap-2">
                 <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
-                <button type="button" class="btn-eye-toggle <?= $isVis ? '' : 'is-closed' ?>" data-card-eye="<?= htmlspecialchars($instId) ?>" title="Toggle visibility in app" onclick="toggleSectionVisibility('<?= htmlspecialchars($instId) ?>')">
-                  <i class="bi <?= $isVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
-                </button>
                 <?php if (count($orderedSections) > 1): ?>
                   <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
                     <input type="hidden" name="action" value="delete_section_block">
@@ -1517,7 +1505,7 @@ function scrollToSection(event, targetId) {
   const targetEl = document.getElementById(targetId);
   if (!targetEl) return;
 
-  document.querySelectorAll('#unifiedSidebarNav .sidebar-nav-item').forEach((item) => {
+  document.querySelectorAll('.sidebar-nav-item').forEach((item) => {
     item.classList.remove('is-active');
   });
   const navRow = event.currentTarget.closest('.sidebar-nav-item');
@@ -1559,18 +1547,13 @@ async function toggleSectionVisibility(instanceId) {
     });
     const data = await res.json();
     if (data.ok) {
-      const cardEyeBtn = card.querySelector(`[data-card-eye="${CSS.escape(instanceId)}"]`);
-      const cardEyeIcon = cardEyeBtn ? cardEyeBtn.querySelector('i') : null;
       const cardLabel = card.querySelector('.vis-status-label');
-
       const navItem = document.querySelector(`[data-sidebar-instance="${CSS.escape(instanceId)}"]`);
       const navEyeBtn = navItem ? navItem.querySelector('.sidebar-eye-btn') : null;
       const navEyeIcon = navEyeBtn ? navEyeBtn.querySelector('i') : null;
 
       if (nextVisible === 1) {
         card.classList.remove('section-hidden');
-        if (cardEyeBtn) cardEyeBtn.classList.remove('is-closed');
-        if (cardEyeIcon) cardEyeIcon.className = 'bi bi-eye';
         if (cardLabel) cardLabel.textContent = 'Visible in App';
 
         if (navItem) navItem.classList.remove('is-hidden-nav');
@@ -1581,8 +1564,6 @@ async function toggleSectionVisibility(instanceId) {
         if (navEyeIcon) navEyeIcon.className = 'bi bi-eye';
       } else {
         card.classList.add('section-hidden');
-        if (cardEyeBtn) cardEyeBtn.classList.add('is-closed');
-        if (cardEyeIcon) cardEyeIcon.className = 'bi bi-eye-slash';
         if (cardLabel) cardLabel.textContent = 'Hidden in App';
 
         if (navItem) navItem.classList.add('is-hidden-nav');
@@ -1599,6 +1580,22 @@ async function toggleSectionVisibility(instanceId) {
   } catch (err) {
     setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Visibility Failed');
   }
+}
+
+function syncCardsOrderWithSidebar() {
+  const sidebarNav = document.getElementById('unifiedSidebarNav');
+  const sectionsContainer = document.getElementById('pageSectionsContainer');
+  if (!sidebarNav || !sectionsContainer) return;
+
+  const orderedInstIds = Array.from(sidebarNav.querySelectorAll(':scope > .sidebar-nav-item[data-sidebar-instance]'))
+    .map(item => item.dataset.sidebarInstance);
+
+  orderedInstIds.forEach((instId) => {
+    const card = sectionsContainer.querySelector(`:scope > section[data-instance-id="${CSS.escape(instId)}"]`);
+    if (card) {
+      sectionsContainer.appendChild(card);
+    }
+  });
 }
 
 function openEditModal(btn) {
@@ -1703,14 +1700,17 @@ if (pageRuleList) {
   });
 }
 
-const sectionsContainer = document.getElementById('pageSectionsContainer');
-if (sectionsContainer) {
-  new Sortable(sectionsContainer, {
-    handle: '.section-drag-handle',
-    animation: 180,
+// Reorder sections directly on the left Dashboard & sync right-side cards
+const sidebarNav = document.getElementById('unifiedSidebarNav');
+if (sidebarNav) {
+  new Sortable(sidebarNav, {
+    handle: '.sidebar-drag',
+    animation: 170,
     onEnd: async () => {
-      const instances = Array.from(sectionsContainer.querySelectorAll(':scope > section[data-instance-id]'))
-        .map(sec => sec.dataset.instanceId);
+      syncCardsOrderWithSidebar();
+      const instances = Array.from(sidebarNav.querySelectorAll(':scope > .sidebar-nav-item[data-sidebar-instance]'))
+        .map(item => item.dataset.sidebarInstance);
+
       setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-arrow-repeat"></i> Saving Section Order...');
 
       const formData = new URLSearchParams();
