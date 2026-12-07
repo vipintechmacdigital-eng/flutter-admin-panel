@@ -449,7 +449,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Shopify App Studio • Admin Dashboard</title>
+<title>TECHMAC DIGITAL SOLUTIONS • Admin Dashboard</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
@@ -459,8 +459,8 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     --bg-card: #ffffff;
     --text-main: #111827;
     --text-muted: #6b7280;
-    --accent: #008060;
-    --accent-hover: #006e52;
+    --accent: #246b53;
+    --accent-hover: #1b523f;
     --border: #e5e7eb;
   }
   body {
@@ -488,8 +488,20 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     margin-bottom: 2px;
   }
   .sidebar .nav-link:hover {
-    background: #f0fdf4;
+    background: #edf6f2;
     color: var(--accent);
+  }
+  .brand-logo-wrap {
+    padding: 8px 6px 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  .brand-logo-img {
+    max-height: 44px;
+    max-width: 100%;
+    width: auto;
+    object-fit: contain;
+    display: block;
   }
   .dash-card {
     background: var(--bg-card);
@@ -519,6 +531,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   .btn-shopify:hover {
     background: var(--accent-hover);
     color: #fff;
+  }
+  .btn-outline-accent {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .btn-outline-accent:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .text-accent {
+    color: var(--accent) !important;
   }
   .btn-edit-soft {
     background: #eff6ff;
@@ -605,13 +629,16 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 <div class="container-fluid">
   <div class="row">
     <aside class="col-md-3 col-lg-2 sidebar p-3">
-      <div class="d-flex align-items-center gap-2 mb-4 px-2">
-        <div class="rounded-3 d-flex align-items-center justify-content-center text-white" style="width:34px;height:34px;background:var(--accent);">
-          <i class="bi bi-bag-check-fill"></i>
-        </div>
-        <div>
-          <div class="fw-bold lh-1">Store Studio</div>
-          <small class="text-muted" style="font-size:11px;">Flutter App Admin</small>
+      <div class="brand-logo-wrap">
+        <img
+          src="Tecmac-Logo-png-black_1.png"
+          alt="TECHMAC DIGITAL SOLUTIONS"
+          class="brand-logo-img"
+          onerror="this.style.display='none'; document.getElementById('brandFallbackText').style.display='block';"
+        >
+        <div id="brandFallbackText" style="display:none;">
+          <div class="fw-bold lh-1 text-accent">TECHMAC</div>
+          <small class="text-muted" style="font-size:10px;letter-spacing:.8px;">DIGITAL SOLUTIONS</small>
         </div>
       </div>
 
@@ -634,7 +661,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       </nav>
 
       <div class="border-top pt-3 px-2 d-grid gap-2">
-        <a class="btn btn-sm btn-outline-success" target="_blank" href="api.php?key=<?= $apiKeyPreview ?>">
+        <a class="btn btn-sm btn-outline-accent" target="_blank" href="api.php?key=<?= $apiKeyPreview ?>">
           <i class="bi bi-braces"></i> Preview JSON API
         </a>
         <a class="btn btn-sm btn-outline-secondary" href="logout.php">
@@ -683,7 +710,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         <div class="col-6 col-md-3">
           <div class="stat-pill">
             <div class="text-muted small">Maintenance</div>
-            <div class="fs-5 fw-bold <?= !empty($config['maintenance_mode']) ? 'text-danger' : 'text-success' ?>">
+            <div class="fs-5 fw-bold <?= !empty($config['maintenance_mode']) ? 'text-danger' : 'text-accent' ?>">
               <?= !empty($config['maintenance_mode']) ? 'ON' : 'LIVE' ?>
             </div>
           </div>
@@ -693,7 +720,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <!-- APP CONFIG & POPUP -->
       <section id="sec-config" class="dash-card">
         <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-sliders text-success me-1"></i> App Config, Maintenance & Offer Popup</div>
+          <div class="fw-bold"><i class="bi bi-sliders text-accent me-1"></i> App Config, Maintenance & Offer Popup</div>
         </div>
         <div class="card-body p-4">
           <form method="POST">
@@ -739,7 +766,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <!-- COLLECTION & PRODUCT PAGE DROPDOWN BUILDER -->
       <section id="sec-page-dropdown" class="dash-card">
         <div class="dash-card-header">
-          <div class="fw-bold"><i class="bi bi-ui-checks-grid text-success me-1"></i> Collection Page & Product Page Dropdown Control</div>
+          <div class="fw-bold"><i class="bi bi-ui-checks-grid text-accent me-1"></i> Collection Page & Product Page Dropdown Control</div>
           <span class="badge bg-light text-dark border">Select Page & Handle via Dropdown</span>
         </div>
         <div class="card-body p-4">
@@ -762,7 +789,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               </select>
             </div>
             <div class="col-md-3 d-flex align-items-end">
-              <button type="submit" class="btn btn-outline-success w-100"><i class="bi bi-arrow-clockwise me-1"></i> Load Layout</button>
+              <button type="submit" class="btn btn-outline-accent w-100"><i class="bi bi-arrow-clockwise me-1"></i> Load Layout</button>
             </div>
           </form>
 
@@ -815,7 +842,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-images text-success me-1"></i> Home Screen Banners</div>
+                  <div class="fw-bold"><i class="bi bi-images text-accent me-1"></i> Home Screen Banners</div>
                 </div>
                 <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
@@ -869,7 +896,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-stars text-success me-1"></i> Curated Shopify Collections</div>
+                  <div class="fw-bold"><i class="bi bi-stars text-accent me-1"></i> Curated Shopify Collections</div>
                 </div>
                 <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
@@ -915,7 +942,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-grid text-success me-1"></i> 1. Collection List</div>
+                  <div class="fw-bold"><i class="bi bi-grid text-accent me-1"></i> 1. Collection List</div>
                 </div>
                 <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
@@ -962,7 +989,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-columns-gap text-success me-1"></i> 2. Multicolumn</div>
+                  <div class="fw-bold"><i class="bi bi-columns-gap text-accent me-1"></i> 2. Multicolumn</div>
                 </div>
                 <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
@@ -1010,7 +1037,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-box-seam text-success me-1"></i> 3. Featured Product</div>
+                  <div class="fw-bold"><i class="bi bi-box-seam text-accent me-1"></i> 3. Featured Product</div>
                 </div>
                 <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
@@ -1056,7 +1083,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-award text-success me-1"></i> 4. Shop by Brand</div>
+                  <div class="fw-bold"><i class="bi bi-award text-accent me-1"></i> 4. Shop by Brand</div>
                 </div>
                 <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
@@ -1103,7 +1130,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-chat-quote text-success me-1"></i> 5. Testimonial</div>
+                  <div class="fw-bold"><i class="bi bi-chat-quote text-accent me-1"></i> 5. Testimonial</div>
                 </div>
                 <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
@@ -1150,7 +1177,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <div class="dash-card-header">
                 <div class="d-flex align-items-center gap-2">
                   <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <div class="fw-bold"><i class="bi bi-shield-check text-success me-1"></i> 6. USP Section</div>
+                  <div class="fw-bold"><i class="bi bi-shield-check text-accent me-1"></i> 6. USP Section</div>
                 </div>
                 <span class="badge bg-light text-dark border">Drag section or rows</span>
               </div>
