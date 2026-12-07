@@ -525,15 +525,15 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <style>
   :root {
-    --bg-app: #090d12;
-    --bg-card: #11161f;
-    --bg-subtle: #18202c;
-    --text-main: #f8fafc;
-    --text-muted: #94a3b8;
+    --bg-app: #f8fafc;
+    --bg-card: #ffffff;
+    --bg-subtle: #f1f5f9;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
     --accent: #246b53;
-    --accent-hover: #2d8568;
-    --accent-soft: rgba(36, 107, 83, 0.22);
-    --border: #232d3d;
+    --accent-hover: #1b523f;
+    --accent-soft: rgba(36, 107, 83, 0.10);
+    --border: #e2e8f0;
   }
   html {
     scroll-behavior: smooth;
@@ -545,18 +545,41 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     letter-spacing: -0.01em;
     overflow-x: hidden;
   }
-  .text-muted {
-    color: var(--text-muted) !important;
-  }
+
+  /* LEFT SIDEBAR (BLACK + WHITE TEXT) */
   .sidebar {
     position: sticky;
     top: 0;
     height: 100vh;
     overflow-y: auto;
     overflow-x: hidden;
-    background: var(--bg-card);
-    border-right: 1px solid var(--border);
-    color: var(--text-main);
+    background: #0b0f14;
+    border-right: 1px solid #1e293b;
+    color: #f8fafc;
+  }
+  .sidebar .text-muted {
+    color: #94a3b8 !important;
+  }
+  .sidebar .badge {
+    background-color: #161e29 !important;
+    color: #cbd5e1 !important;
+    border-color: #263244 !important;
+  }
+  .sidebar .border-top {
+    border-color: #1e293b !important;
+  }
+  .brand-logo-wrap {
+    padding: 10px 8px 14px;
+    border-bottom: 1px solid #1e293b;
+    margin-bottom: 14px;
+  }
+  .brand-logo-img {
+    max-height: 40px;
+    max-width: 100%;
+    width: auto;
+    object-fit: contain;
+    display: block;
+    filter: brightness(0) invert(1);
   }
   .sidebar-nav-item {
     display: flex;
@@ -570,7 +593,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   }
   .sidebar-nav-item:hover,
   .sidebar-nav-item.is-active {
-    background: var(--accent-soft);
+    background: rgba(36, 107, 83, 0.28);
   }
   .sidebar-nav-item.is-hidden-nav {
     opacity: 0.5;
@@ -585,7 +608,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   }
   .sidebar-drag:active {
     cursor: grabbing;
-    color: #4ade80;
+    color: #6ee7b7;
   }
   .sidebar-nav-link {
     color: #e2e8f0;
@@ -642,99 +665,93 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     color: #f87171;
   }
   .sidebar-icon-btn.btn-sec-del:hover {
-    background: rgba(248, 113, 113, 0.18);
+    background: rgba(248, 113, 113, 0.2);
     color: #fca5a5;
   }
-  .brand-logo-wrap {
-    padding: 10px 8px 14px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 14px;
+  .sidebar .btn-outline-accent {
+    color: #6ee7b7;
+    border-color: #246b53;
   }
-  .brand-logo-img {
-    max-height: 40px;
-    max-width: 100%;
-    width: auto;
-    object-fit: contain;
-    display: block;
-    filter: brightness(0) invert(1);
+  .sidebar .btn-outline-accent:hover {
+    background: #246b53;
+    color: #ffffff;
   }
+  .sidebar .btn-light {
+    background: #161e29;
+    color: #e2e8f0;
+    border-color: #263244 !important;
+  }
+  .sidebar .btn-light:hover {
+    background: #1e293b;
+    color: #ffffff;
+  }
+
+  /* RIGHT SIDE (WHITE + DARK TEXT) */
   .topbar {
     position: sticky;
     top: 12px;
     z-index: 20;
-    background: rgba(17, 22, 31, 0.94);
+    background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border);
     border-radius: 16px;
     padding: 14px 20px;
     margin-bottom: 22px;
-    color: var(--text-main);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
   }
   .dash-card {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 16px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     margin-bottom: 22px;
     overflow: hidden;
     scroll-margin-top: 90px;
-    color: var(--text-main);
     transition: border-color 0.18s ease, box-shadow 0.25s ease;
   }
   .dash-card.section-hidden {
     display: none;
   }
   .dash-card.scroll-highlight {
-    border-color: #34d399;
-    box-shadow: 0 0 0 4px rgba(36, 107, 83, 0.35);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(36, 107, 83, 0.18);
   }
   .dash-card-header {
     padding: 16px 22px;
-    background: #141b26;
+    background: #ffffff;
     border-bottom: 1px solid var(--border);
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
     gap: 12px;
-    color: var(--text-main);
   }
   .section-title-badge {
     width: 32px;
     height: 32px;
     border-radius: 9px;
     background: var(--accent-soft);
-    color: #6ee7b7;
+    color: var(--accent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-size: 0.95rem;
   }
   .form-control, .form-select {
-    background-color: #0b0f15;
-    color: #f8fafc;
-    border-color: #2b3648;
+    background-color: #ffffff;
+    color: var(--text-main);
+    border-color: #cbd5e1;
     border-radius: 10px;
     padding: 9px 12px;
     font-size: 0.9rem;
   }
-  .form-control::placeholder {
-    color: #64748b;
-  }
   .form-control:focus, .form-select:focus {
-    background-color: #0d121a;
-    color: #ffffff;
-    border-color: #34d399;
-    box-shadow: 0 0 0 3px rgba(36, 107, 83, 0.25);
-  }
-  .form-select option {
-    background-color: #11161f;
-    color: #f8fafc;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(36, 107, 83, 0.14);
   }
   .btn-shopify {
     background: var(--accent);
-    color: #ffffff;
+    color: #fff;
     border: none;
     border-radius: 10px;
     font-weight: 600;
@@ -744,35 +761,35 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   }
   .btn-shopify:hover {
     background: var(--accent-hover);
-    color: #ffffff;
+    color: #fff;
     transform: translateY(-1px);
   }
   .btn-save-dirty {
     animation: pulseSave 1.4s infinite;
   }
   @keyframes pulseSave {
-    0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.45); }
-    70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    0% { box-shadow: 0 0 0 0 rgba(36, 107, 83, 0.45); }
+    70% { box-shadow: 0 0 0 8px rgba(36, 107, 83, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(36, 107, 83, 0); }
   }
-  .btn-outline-accent {
-    color: #6ee7b7;
+  main .btn-outline-accent {
+    color: var(--accent);
     border-color: var(--accent);
     border-radius: 10px;
     font-weight: 600;
   }
-  .btn-outline-accent:hover {
+  main .btn-outline-accent:hover {
     background: var(--accent);
     border-color: var(--accent);
-    color: #ffffff;
+    color: #fff;
   }
   .text-accent {
-    color: #6ee7b7 !important;
+    color: var(--accent) !important;
   }
   .btn-edit-soft {
-    background: #18202c;
-    color: #f8fafc;
-    border: 1px solid #334155;
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
     border-radius: 8px;
     padding: 6px 12px;
     font-size: 0.8rem;
@@ -780,14 +797,14 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     transition: 0.14s ease;
   }
   .btn-edit-soft:hover {
-    background: #f8fafc;
-    border-color: #f8fafc;
-    color: #090d12;
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #fff;
   }
   .btn-delete-soft {
-    background: rgba(244, 63, 94, 0.14);
-    color: #fda4af;
-    border: 1px solid rgba(244, 63, 94, 0.35);
+    background: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
     border-radius: 8px;
     padding: 6px 12px;
     font-size: 0.8rem;
@@ -795,9 +812,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     transition: 0.14s ease;
   }
   .btn-delete-soft:hover {
-    background: #e11d48;
-    border-color: #e11d48;
-    color: #ffffff;
+    background: #be123c;
+    border-color: #be123c;
+    color: #fff;
   }
   .sortable-list {
     display: flex;
@@ -805,7 +822,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     gap: 10px;
   }
   .sortable-row {
-    background: #0d1219;
+    background: var(--bg-app);
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 12px 16px;
@@ -813,12 +830,12 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    color: var(--text-main);
     transition: all 0.15s ease;
   }
   .sortable-row:hover {
-    background: #151c28;
-    border-color: #334155;
+    background: #ffffff;
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
   }
   .drag-handle {
     cursor: grab;
@@ -829,7 +846,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   }
   .drag-handle:active {
     cursor: grabbing;
-    color: #6ee7b7;
+    color: var(--accent);
   }
   .thumb-img {
     width: 48px;
@@ -837,14 +854,14 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     object-fit: cover;
     border-radius: 10px;
     border: 1px solid var(--border);
-    background: #090d12;
+    background: #fff;
   }
   .stat-pill {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 14px 18px;
-    color: var(--text-main);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   }
   .meta-chip {
     font-size: 0.75rem;
@@ -852,19 +869,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     padding: 4px 10px;
     border-radius: 999px;
     background: var(--bg-subtle);
-    color: #cbd5e1;
-    border: 1px solid #283346;
-  }
-  .modal-content {
-    background-color: var(--bg-card) !important;
-    color: var(--text-main) !important;
-    border: 1px solid var(--border) !important;
-  }
-  .modal-header, .modal-footer {
-    border-color: var(--border) !important;
-  }
-  .btn-close {
-    filter: invert(1) grayscale(100%) brightness(200%);
+    color: #475569;
   }
 </style>
 </head>
