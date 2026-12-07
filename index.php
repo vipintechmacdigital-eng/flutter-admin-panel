@@ -525,15 +525,15 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <style>
   :root {
-    --bg-app: #f8fafc;
-    --bg-card: #ffffff;
-    --bg-subtle: #f1f5f9;
-    --text-main: #0f172a;
-    --text-muted: #64748b;
+    --bg-app: #090d12;
+    --bg-card: #11161f;
+    --bg-subtle: #18202c;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
     --accent: #246b53;
-    --accent-hover: #1b523f;
-    --accent-soft: rgba(36, 107, 83, 0.10);
-    --border: #e2e8f0;
+    --accent-hover: #2d8568;
+    --accent-soft: rgba(36, 107, 83, 0.22);
+    --border: #232d3d;
   }
   html {
     scroll-behavior: smooth;
@@ -545,6 +545,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     letter-spacing: -0.01em;
     overflow-x: hidden;
   }
+  .text-muted {
+    color: var(--text-muted) !important;
+  }
   .sidebar {
     position: sticky;
     top: 0;
@@ -553,6 +556,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     overflow-x: hidden;
     background: var(--bg-card);
     border-right: 1px solid var(--border);
+    color: var(--text-main);
   }
   .sidebar-nav-item {
     display: flex;
@@ -569,7 +573,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     background: var(--accent-soft);
   }
   .sidebar-nav-item.is-hidden-nav {
-    opacity: 0.55;
+    opacity: 0.5;
   }
   .sidebar-drag {
     cursor: grab;
@@ -581,10 +585,10 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   }
   .sidebar-drag:active {
     cursor: grabbing;
-    color: var(--accent);
+    color: #4ade80;
   }
   .sidebar-nav-link {
-    color: #334155;
+    color: #e2e8f0;
     text-decoration: none;
     font-size: 0.82rem;
     font-weight: 500;
@@ -597,7 +601,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     overflow: hidden;
   }
   .sidebar-nav-link i {
-    color: #64748b;
+    color: #cbd5e1;
     font-size: 0.9rem;
     flex-shrink: 0;
   }
@@ -610,7 +614,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   .sidebar-nav-item.is-active .sidebar-nav-link,
   .sidebar-nav-item:hover .sidebar-nav-link i,
   .sidebar-nav-item.is-active .sidebar-nav-link i {
-    color: var(--accent);
+    color: #ffffff;
     font-weight: 600;
   }
   .sidebar-actions {
@@ -622,7 +626,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   .sidebar-icon-btn {
     background: transparent;
     border: none;
-    color: #475569;
+    color: #cbd5e1;
     padding: 3px 4px;
     border-radius: 6px;
     font-size: 0.84rem;
@@ -631,91 +635,106 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     transition: 0.14s ease;
   }
   .sidebar-icon-btn:hover {
-    background: rgba(36, 107, 83, 0.14);
-    color: var(--accent);
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
   }
   .sidebar-icon-btn.is-closed {
-    color: #dc2626;
+    color: #f87171;
   }
   .sidebar-icon-btn.btn-sec-del:hover {
-    background: #fee2e2;
-    color: #dc2626;
+    background: rgba(248, 113, 113, 0.18);
+    color: #fca5a5;
   }
   .brand-logo-wrap {
-    padding: 8px 6px 14px;
+    padding: 10px 8px 14px;
     border-bottom: 1px solid var(--border);
     margin-bottom: 14px;
   }
   .brand-logo-img {
-    max-height: 42px;
+    max-height: 40px;
     max-width: 100%;
     width: auto;
     object-fit: contain;
     display: block;
+    filter: brightness(0) invert(1);
   }
   .topbar {
     position: sticky;
     top: 12px;
     z-index: 20;
-    background: rgba(255, 255, 255, 0.95);
+    background: rgba(17, 22, 31, 0.94);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border);
     border-radius: 16px;
     padding: 14px 20px;
     margin-bottom: 22px;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    color: var(--text-main);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   }
   .dash-card {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 16px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
     margin-bottom: 22px;
     overflow: hidden;
     scroll-margin-top: 90px;
+    color: var(--text-main);
     transition: border-color 0.18s ease, box-shadow 0.25s ease;
   }
   .dash-card.section-hidden {
     display: none;
   }
   .dash-card.scroll-highlight {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 4px rgba(36, 107, 83, 0.18);
+    border-color: #34d399;
+    box-shadow: 0 0 0 4px rgba(36, 107, 83, 0.35);
   }
   .dash-card-header {
     padding: 16px 22px;
-    background: #ffffff;
+    background: #141b26;
     border-bottom: 1px solid var(--border);
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
     gap: 12px;
+    color: var(--text-main);
   }
   .section-title-badge {
     width: 32px;
     height: 32px;
     border-radius: 9px;
     background: var(--accent-soft);
-    color: var(--accent);
+    color: #6ee7b7;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-size: 0.95rem;
   }
   .form-control, .form-select {
-    border-color: #cbd5e1;
+    background-color: #0b0f15;
+    color: #f8fafc;
+    border-color: #2b3648;
     border-radius: 10px;
     padding: 9px 12px;
     font-size: 0.9rem;
   }
+  .form-control::placeholder {
+    color: #64748b;
+  }
   .form-control:focus, .form-select:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(36, 107, 83, 0.14);
+    background-color: #0d121a;
+    color: #ffffff;
+    border-color: #34d399;
+    box-shadow: 0 0 0 3px rgba(36, 107, 83, 0.25);
+  }
+  .form-select option {
+    background-color: #11161f;
+    color: #f8fafc;
   }
   .btn-shopify {
     background: var(--accent);
-    color: #fff;
+    color: #ffffff;
     border: none;
     border-radius: 10px;
     font-weight: 600;
@@ -725,19 +744,19 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   }
   .btn-shopify:hover {
     background: var(--accent-hover);
-    color: #fff;
+    color: #ffffff;
     transform: translateY(-1px);
   }
   .btn-save-dirty {
     animation: pulseSave 1.4s infinite;
   }
   @keyframes pulseSave {
-    0% { box-shadow: 0 0 0 0 rgba(36, 107, 83, 0.45); }
-    70% { box-shadow: 0 0 0 8px rgba(36, 107, 83, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(36, 107, 83, 0); }
+    0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.45); }
+    70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
   }
   .btn-outline-accent {
-    color: var(--accent);
+    color: #6ee7b7;
     border-color: var(--accent);
     border-radius: 10px;
     font-weight: 600;
@@ -745,15 +764,15 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   .btn-outline-accent:hover {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: #ffffff;
   }
   .text-accent {
-    color: var(--accent) !important;
+    color: #6ee7b7 !important;
   }
   .btn-edit-soft {
-    background: #f8fafc;
-    color: #0f172a;
-    border: 1px solid #cbd5e1;
+    background: #18202c;
+    color: #f8fafc;
+    border: 1px solid #334155;
     border-radius: 8px;
     padding: 6px 12px;
     font-size: 0.8rem;
@@ -761,14 +780,14 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     transition: 0.14s ease;
   }
   .btn-edit-soft:hover {
-    background: #0f172a;
-    border-color: #0f172a;
-    color: #fff;
+    background: #f8fafc;
+    border-color: #f8fafc;
+    color: #090d12;
   }
   .btn-delete-soft {
-    background: #fff1f2;
-    color: #be123c;
-    border: 1px solid #fecdd3;
+    background: rgba(244, 63, 94, 0.14);
+    color: #fda4af;
+    border: 1px solid rgba(244, 63, 94, 0.35);
     border-radius: 8px;
     padding: 6px 12px;
     font-size: 0.8rem;
@@ -776,9 +795,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     transition: 0.14s ease;
   }
   .btn-delete-soft:hover {
-    background: #be123c;
-    border-color: #be123c;
-    color: #fff;
+    background: #e11d48;
+    border-color: #e11d48;
+    color: #ffffff;
   }
   .sortable-list {
     display: flex;
@@ -786,7 +805,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     gap: 10px;
   }
   .sortable-row {
-    background: var(--bg-app);
+    background: #0d1219;
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 12px 16px;
@@ -794,12 +813,12 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    color: var(--text-main);
     transition: all 0.15s ease;
   }
   .sortable-row:hover {
-    background: #ffffff;
-    border-color: #cbd5e1;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    background: #151c28;
+    border-color: #334155;
   }
   .drag-handle {
     cursor: grab;
@@ -810,7 +829,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   }
   .drag-handle:active {
     cursor: grabbing;
-    color: var(--accent);
+    color: #6ee7b7;
   }
   .thumb-img {
     width: 48px;
@@ -818,14 +837,14 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     object-fit: cover;
     border-radius: 10px;
     border: 1px solid var(--border);
-    background: #fff;
+    background: #090d12;
   }
   .stat-pill {
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 14px 18px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    color: var(--text-main);
   }
   .meta-chip {
     font-size: 0.75rem;
@@ -833,7 +852,19 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     padding: 4px 10px;
     border-radius: 999px;
     background: var(--bg-subtle);
-    color: #475569;
+    color: #cbd5e1;
+    border: 1px solid #283346;
+  }
+  .modal-content {
+    background-color: var(--bg-card) !important;
+    color: var(--text-main) !important;
+    border: 1px solid var(--border) !important;
+  }
+  .modal-header, .modal-footer {
+    border-color: var(--border) !important;
+  }
+  .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
   }
 </style>
 </head>
@@ -844,7 +875,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     <aside class="col-md-3 col-lg-2 sidebar p-3">
       <div class="brand-logo-wrap">
         <img
-          src="Tecmac-Logo-png-black_1.png"
+          src="https://techmacdigital.com/wp-content/uploads/2025/04/Tecmac-Logo-png-black-13-removebg-preview.png"
           alt="TECHMAC DIGITAL SOLUTIONS"
           class="brand-logo-img"
           onerror="this.style.display='none'; document.getElementById('brandFallbackText').style.display='block';"
