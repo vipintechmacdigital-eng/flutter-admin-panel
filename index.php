@@ -89,58 +89,55 @@ $defaultPageRules = [
     ],
 ];
 
-// AJAX: Reorder items inside a section
-if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'reorder')) {
+// AJAX: Save entire dashboard layout (order + visibility + deletions) on Save button click
+if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'save_dashboard_layout')) {
     header('Content-Type: application/json');
-    $table = $_POST['table'] ?? '';
-    $ids = json_decode($_POST['ids'] ?? '[]', true);
-    if (!in_array($table, $allowedTables, true) || !is_array($ids)) {
-        echo json_encode(['ok' => false]);
-        exit;
-    }
-    $stmt = $pdo->prepare("UPDATE {$table} SET sort_order = :ord WHERE id = :id");
-    foreach (array_values($ids) as $idx => $id) {
-        $stmt->execute([':ord' => $idx + 1, ':id' => (int)$id]);
-    }
-    echo json_encode(['ok' => true]);
-    exit;
-}
+    $sections = json_decode($_POST['sections'] ?? '[]', true);
+    $itemOrders = json_decode($_POST['item_orders'] ?? '{}', true);
 
-// AJAX: Reorder page section instances
-if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'reorder_sections')) {
-    header('Content-Type: application/json');
-    $instances = json_decode($_POST['instances'] ?? '[]', true);
-    if (!is_array($instances)) {
-        echo json_encode(['ok' => false]);
+    if (!is_array($sections) || empty($sections)) {
+        echo json_encode(['ok' => false, 'error' => 'No sections provided']);
         exit;
     }
+
     try {
-        $stmt = $pdo->prepare("UPDATE page_sections SET sort_order = :ord WHERE instance_id = :inst");
-        foreach (array_values($instances) as $idx => $instId) {
-            $stmt->execute([':ord' => $idx + 1, ':inst' => (string)$instId]);
+        $pdo->beginTransaction();
+
+        $keepIds = [];
+        $updSec = $pdo->prepare("UPDATE page_sections SET sort_order = :ord, is_visible = :vis WHERE instance_id = :inst");
+        foreach (array_values($sections) as $idx => $sec) {
+            $instId = trim((string)($sec['instance_id'] ?? ''));
+            if ($instId === '') continue;
+            $vis = !empty($sec['is_visible']) ? 1 : 0;
+            $keepIds[] = $instId;
+            $updSec->execute([
+                ':ord' => $idx + 1,
+                ':vis' => $vis,
+                ':inst' => $instId,
+            ]);
         }
+
+        if (!empty($keepIds)) {
+            $placeholders = implode(',', array_fill(0, count($keepIds), '?'));
+            $delStmt = $pdo->prepare("DELETE FROM page_sections WHERE instance_id NOT IN ($placeholders)");
+            $delStmt->execute($keepIds);
+        }
+
+        if (is_array($itemOrders)) {
+            foreach ($itemOrders as $table => $ids) {
+                if (!in_array($table, $allowedTables, true) || !is_array($ids)) continue;
+                $updRow = $pdo->prepare("UPDATE {$table} SET sort_order = :ord WHERE id = :id");
+                foreach (array_values($ids) as $idx => $id) {
+                    $updRow->execute([':ord' => $idx + 1, ':id' => (int)$id]);
+                }
+            }
+        }
+
+        $pdo->commit();
         echo json_encode(['ok' => true]);
     } catch (Throwable $e) {
-        echo json_encode(['ok' => false]);
-    }
-    exit;
-}
-
-// AJAX: Toggle Eye (is_visible) on a section instance
-if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'toggle_visibility')) {
-    header('Content-Type: application/json');
-    $instId = trim($_POST['instance_id'] ?? '');
-    $vis = (int)($_POST['is_visible'] ?? 1) === 1 ? 1 : 0;
-    if ($instId === '') {
-        echo json_encode(['ok' => false]);
-        exit;
-    }
-    try {
-        $stmt = $pdo->prepare("UPDATE page_sections SET is_visible = :vis WHERE instance_id = :inst");
-        $stmt->execute([':vis' => $vis, ':inst' => $instId]);
-        echo json_encode(['ok' => true, 'is_visible' => $vis]);
-    } catch (Throwable $e) {
-        echo json_encode(['ok' => false]);
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
     }
     exit;
 }
@@ -167,52 +164,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $toastType = 'danger';
             }
         }
-    }
-
-    if ($action === 'delete_section_block') {
-        $instId = trim($_POST['instance_id'] ?? '');
-        if ($instId !== '') {
-            try {
-                $totalBlocks = (int)$pdo->query("SELECT COUNT(*) FROM page_sections")->fetchColumn();
-                if ($totalBlocks > 1) {
-                    $del = $pdo->prepare("DELETE FROM page_sections WHERE instance_id = ?");
-                    $del->execute([$instId]);
-                    $toast = 'Section block removed.';
-                } else {
-                    $toast = 'At least one section block must remain.';
-                    $toastType = 'danger';
-                }
-            } catch (Throwable $e) {
-                $toast = 'Could not remove section block.';
-                $toastType = 'danger';
-            }
-        }
-    }
-
-    if ($action === 'save_config') {
-        $stmt = $pdo->prepare("
-            UPDATE app_config SET
-                maintenance_mode = :maint,
-                maintenance_message = :maint_msg,
-                min_app_version = :ver,
-                announcement_text = :ann,
-                popup_enabled = :pop_en,
-                popup_title = :pop_title,
-                popup_image_url = :pop_img,
-                popup_action_url = :pop_act
-            WHERE id = 1
-        ");
-        $stmt->execute([
-            ':maint' => isset($_POST['maintenance_mode']) ? 1 : 0,
-            ':maint_msg' => trim($_POST['maintenance_message'] ?? ''),
-            ':ver' => trim($_POST['min_app_version'] ?? '1.0.0'),
-            ':ann' => trim($_POST['announcement_text'] ?? ''),
-            ':pop_en' => isset($_POST['popup_enabled']) ? 1 : 0,
-            ':pop_title' => trim($_POST['popup_title'] ?? ''),
-            ':pop_img' => trim($_POST['popup_image_url'] ?? ''),
-            ':pop_act' => trim($_POST['popup_action_url'] ?? ''),
-        ]);
-        $toast = 'App configuration saved!';
     }
 
     if ($action === 'save_page_rule') {
@@ -428,8 +379,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$config = $pdo->query("SELECT * FROM app_config WHERE id = 1")->fetch() ?: [];
-
 try {
     $orderedSections = $pdo->query("SELECT * FROM page_sections ORDER BY sort_order ASC, id ASC")->fetchAll();
     if (empty($orderedSections)) {
@@ -579,9 +528,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   .sidebar-nav-item {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     border-radius: 9px;
-    padding: 3px 6px;
+    padding: 3px 5px;
     margin-bottom: 2px;
     max-width: 100%;
     transition: all 0.14s ease;
@@ -597,7 +546,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     cursor: grab;
     color: #94a3b8;
     font-size: 0.85rem;
-    padding: 2px;
+    padding: 2px 1px;
     flex-shrink: 0;
     user-select: none;
   }
@@ -608,7 +557,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   .sidebar-nav-link {
     color: #334155;
     text-decoration: none;
-    font-size: 0.83rem;
+    font-size: 0.82rem;
     font-weight: 500;
     display: flex;
     align-items: center;
@@ -620,7 +569,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   }
   .sidebar-nav-link i {
     color: #64748b;
-    font-size: 0.92rem;
+    font-size: 0.9rem;
     flex-shrink: 0;
   }
   .sidebar-nav-link span {
@@ -635,24 +584,32 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     color: var(--accent);
     font-weight: 600;
   }
-  .sidebar-eye-btn {
+  .sidebar-actions {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    flex-shrink: 0;
+  }
+  .sidebar-icon-btn {
     background: transparent;
     border: none;
     color: #475569;
     padding: 3px 4px;
     border-radius: 6px;
-    font-size: 0.88rem;
+    font-size: 0.84rem;
     line-height: 1;
     cursor: pointer;
     transition: 0.14s ease;
-    flex-shrink: 0;
-    margin-left: auto;
   }
-  .sidebar-eye-btn:hover {
+  .sidebar-icon-btn:hover {
     background: rgba(36, 107, 83, 0.14);
     color: var(--accent);
   }
-  .sidebar-eye-btn.is-closed {
+  .sidebar-icon-btn.is-closed {
+    color: #dc2626;
+  }
+  .sidebar-icon-btn.btn-sec-del:hover {
+    background: #fee2e2;
     color: #dc2626;
   }
   .brand-logo-wrap {
@@ -668,12 +625,16 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     display: block;
   }
   .topbar {
-    background: rgba(255, 255, 255, 0.92);
+    position: sticky;
+    top: 12px;
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border);
     border-radius: 16px;
-    padding: 16px 22px;
+    padding: 14px 20px;
     margin-bottom: 22px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
   }
   .dash-card {
     background: var(--bg-card);
@@ -682,12 +643,11 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     margin-bottom: 22px;
     overflow: hidden;
-    scroll-margin-top: 20px;
-    transition: opacity 0.18s ease, border-color 0.18s ease, box-shadow 0.25s ease;
+    scroll-margin-top: 90px;
+    transition: border-color 0.18s ease, box-shadow 0.25s ease;
   }
   .dash-card.section-hidden {
-    opacity: 0.55;
-    border-style: dashed;
+    display: none;
   }
   .dash-card.scroll-highlight {
     border-color: var(--accent);
@@ -738,6 +698,14 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     background: var(--accent-hover);
     color: #fff;
     transform: translateY(-1px);
+  }
+  .btn-save-dirty {
+    animation: pulseSave 1.4s infinite;
+  }
+  @keyframes pulseSave {
+    0% { box-shadow: 0 0 0 0 rgba(36, 107, 83, 0.45); }
+    70% { box-shadow: 0 0 0 8px rgba(36, 107, 83, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(36, 107, 83, 0); }
   }
   .btn-outline-accent {
     color: var(--accent);
@@ -860,15 +828,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 
       <div class="d-flex align-items-center justify-content-between px-1 mb-2">
         <span class="text-uppercase text-muted fw-bold" style="font-size:11px;letter-spacing:.7px;">Dashboard</span>
-        <span class="badge bg-light text-muted border" style="font-size:10px;">Drag & Eye</span>
+        <span class="badge bg-light text-muted border" style="font-size:10px;">Drag • Eye • Del</span>
       </div>
 
-      <div class="sidebar-nav-item">
-        <a class="sidebar-nav-link" href="#sec-config" onclick="scrollToSection(event, 'sec-config')">
-          <i class="bi bi-sliders"></i>
-          <span>App Config & Popup</span>
-        </a>
-      </div>
       <div class="sidebar-nav-item mb-2">
         <a class="sidebar-nav-link" href="#sec-page-dropdown" onclick="scrollToSection(event, 'sec-page-dropdown')">
           <i class="bi bi-ui-checks-grid"></i>
@@ -886,20 +848,34 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
             $sDomId = 'sec-block-' . $sInst;
             $sIcon = $sectionIcons[$sKey] ?? 'bi-layers';
           ?>
-          <div class="sidebar-nav-item <?= $sVis ? '' : 'is-hidden-nav' ?>" data-sidebar-instance="<?= htmlspecialchars($sInst) ?>">
-            <span class="sidebar-drag" title="Drag up/down to reorder"><i class="bi bi-grip-vertical"></i></span>
+          <div
+            class="sidebar-nav-item <?= $sVis ? '' : 'is-hidden-nav' ?>"
+            data-sidebar-instance="<?= htmlspecialchars($sInst) ?>"
+            data-visible="<?= $sVis ? '1' : '0' ?>"
+          >
+            <span class="sidebar-drag" title="Drag up/down"><i class="bi bi-grip-vertical"></i></span>
             <a class="sidebar-nav-link" href="#<?= htmlspecialchars($sDomId) ?>" onclick="scrollToSection(event, '<?= htmlspecialchars($sDomId) ?>')">
               <i class="bi <?= htmlspecialchars($sIcon) ?>"></i>
               <span title="<?= htmlspecialchars($sLabel) ?>"><?= htmlspecialchars($sLabel) ?></span>
             </a>
-            <button
-              type="button"
-              class="sidebar-eye-btn <?= $sVis ? '' : 'is-closed' ?>"
-              title="<?= $sVis ? 'Visible in App (Click to Hide)' : 'Hidden in App (Click to Show)' ?>"
-              onclick="toggleSectionVisibility('<?= htmlspecialchars($sInst) ?>')"
-            >
-              <i class="bi <?= $sVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
-            </button>
+            <div class="sidebar-actions">
+              <button
+                type="button"
+                class="sidebar-icon-btn <?= $sVis ? '' : 'is-closed' ?>"
+                title="<?= $sVis ? 'Hide Section' : 'Show Section' ?>"
+                onclick="toggleSectionVisibility('<?= htmlspecialchars($sInst) ?>')"
+              >
+                <i class="bi <?= $sVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
+              </button>
+              <button
+                type="button"
+                class="sidebar-icon-btn btn-sec-del"
+                title="Delete Section"
+                onclick="deleteSectionFromSidebar('<?= htmlspecialchars($sInst) ?>')"
+              >
+                <i class="bi bi-trash3"></i>
+              </button>
+            </div>
           </div>
         <?php endforeach; ?>
       </div>
@@ -921,15 +897,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <div class="topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
           <h4 class="fw-bold mb-1">Storefront & Page Sections Studio</h4>
-          <div class="text-muted small">Drag sections on the left Dashboard to reorder, click to jump, toggle eye to hide/show, or use <strong>+ Add Section</strong>.</div>
+          <div class="text-muted small">Reorder, hide/show, or delete sections on the left, then click <strong>Save</strong> to apply changes.</div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
-          <button type="button" class="btn btn-sm btn-shopify" data-bs-toggle="modal" data-bs-target="#addSectionModal">
+          <input type="text" id="quickFilterInput" class="form-control form-control-sm" style="width:170px;" placeholder="Filter items...">
+          <button type="button" class="btn btn-sm btn-outline-accent" data-bs-toggle="modal" data-bs-target="#addSectionModal">
             <i class="bi bi-plus-lg"></i> Add Section
           </button>
-          <input type="text" id="quickFilterInput" class="form-control form-control-sm" style="width:190px;" placeholder="Filter items...">
+          <button type="button" id="saveDashboardBtn" class="btn btn-sm btn-shopify" onclick="saveDashboardLayout()">
+            <i class="bi bi-floppy me-1"></i> Save
+          </button>
           <div id="orderSaveBadge" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
-            <i class="bi bi-check-circle"></i> Order Synced
+            <i class="bi bi-check-circle"></i> Saved
           </div>
         </div>
       </div>
@@ -962,64 +941,11 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
         <div class="col-6 col-md-3">
           <div class="stat-pill">
-            <div class="text-muted small fw-medium">Store Status</div>
-            <div class="fs-4 fw-bold mt-1 <?= !empty($config['maintenance_mode']) ? 'text-danger' : 'text-accent' ?>">
-              <?= !empty($config['maintenance_mode']) ? 'Maintenance' : 'Live' ?>
-            </div>
+            <div class="text-muted small fw-medium">Featured & Reviews</div>
+            <div class="fs-4 fw-bold mt-1"><?= count($featuredProducts) + count($testimonials) ?></div>
           </div>
         </div>
       </div>
-
-      <!-- APP CONFIG & POPUP -->
-      <section id="sec-config" class="dash-card">
-        <div class="dash-card-header">
-          <div class="d-flex align-items-center gap-2">
-            <span class="section-title-badge"><i class="bi bi-sliders"></i></span>
-            <div class="fw-bold">App Config, Maintenance & Offer Popup</div>
-          </div>
-          <span class="meta-chip">Global Settings</span>
-        </div>
-        <div class="card-body p-4">
-          <form method="POST">
-            <input type="hidden" name="action" value="save_config">
-            <div class="row g-3 mb-3">
-              <div class="col-md-4">
-                <label class="form-label small fw-semibold">Min App Version</label>
-                <input type="text" name="min_app_version" class="form-control" value="<?= htmlspecialchars($config['min_app_version'] ?? '1.0.0') ?>">
-              </div>
-              <div class="col-md-8">
-                <label class="form-label small fw-semibold">Announcement Bar Text</label>
-                <input type="text" name="announcement_text" class="form-control" value="<?= htmlspecialchars($config['announcement_text'] ?? '') ?>">
-              </div>
-            </div>
-            <div class="p-3 rounded-3 mb-3" style="background:var(--bg-app);border:1px solid var(--border);">
-              <div class="form-check form-switch mb-2">
-                <input class="form-check-input" type="checkbox" name="maintenance_mode" id="maintSwitch" <?= !empty($config['maintenance_mode']) ? 'checked' : '' ?>>
-                <label class="form-check-label fw-semibold" for="maintSwitch">Maintenance Mode</label>
-              </div>
-              <input type="text" name="maintenance_message" class="form-control" placeholder="Maintenance message..." value="<?= htmlspecialchars($config['maintenance_message'] ?? '') ?>">
-            </div>
-            <div class="p-3 rounded-3 mb-4" style="background:var(--bg-app);border:1px solid var(--border);">
-              <div class="form-check form-switch mb-3">
-                <input class="form-check-input" type="checkbox" name="popup_enabled" id="popupSwitch" <?= !empty($config['popup_enabled']) ? 'checked' : '' ?>>
-                <label class="form-check-label fw-semibold" for="popupSwitch">Show Offer Popup</label>
-              </div>
-              <div class="row g-3">
-                <div class="col-md-4">
-                  <input type="text" name="popup_title" class="form-control" placeholder="Popup Title" value="<?= htmlspecialchars($config['popup_title'] ?? '') ?>">
-                </div>
-                <div class="col-md-4">
-                  <input type="text" name="popup_image_url" class="form-control" placeholder="Popup Image URL" value="<?= htmlspecialchars($config['popup_image_url'] ?? '') ?>">
-                </div>
-                <div class="col-md-4">
-                  <input type="text" name="popup_action_url" class="form-control" placeholder="Collection Handle / URL" value="<?= htmlspecialchars($config['popup_action_url'] ?? '') ?>">
-                </div>
-              </div>
-            </div>
-            <button type="submit" class="btn-shopify"><i class="bi bi-check2 me-1"></i> Save App Settings</button>
-          </form>
-        </div>
-      </section>
 
       <!-- COLLECTION & PRODUCT PAGE DROPDOWN BUILDER -->
       <section id="sec-page-dropdown" class="dash-card">
@@ -1093,7 +1019,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
       </section>
 
-      <!-- PAGE SECTIONS CONTAINER (Synced with Dashboard sidebar order) -->
+      <!-- PAGE SECTIONS CONTAINER (Synced with Dashboard sidebar order & eye visibility) -->
       <div id="pageSectionsContainer">
         <?php foreach ($orderedSections as $secMeta): ?>
           <?php
@@ -1114,16 +1040,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                   <small class="text-muted">Type: <code><?= htmlspecialchars($secKey) ?></code></small>
                 </div>
               </div>
-              <div class="d-flex align-items-center gap-2">
-                <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
-                <?php if (count($orderedSections) > 1): ?>
-                  <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
-                    <input type="hidden" name="action" value="delete_section_block">
-                    <input type="hidden" name="instance_id" value="<?= htmlspecialchars($instId) ?>">
-                    <button type="submit" class="btn-delete-soft" title="Remove section block"><i class="bi bi-x-lg"></i></button>
-                  </form>
-                <?php endif; ?>
-              </div>
+              <span class="meta-chip">Drag items to reorder</span>
             </div>
 
             <div class="card-body p-4">
@@ -1486,10 +1403,24 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const statusBadge = document.getElementById('orderSaveBadge');
+const saveBtn = document.getElementById('saveDashboardBtn');
+let hasUnsavedChanges = false;
 
 function setBadge(cls, html) {
   statusBadge.className = `badge ${cls} px-3 py-2 rounded-pill`;
   statusBadge.innerHTML = html;
+}
+
+function markUnsaved() {
+  hasUnsavedChanges = true;
+  setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-exclamation-circle"></i> Unsaved');
+  if (saveBtn) saveBtn.classList.add('btn-save-dirty');
+}
+
+function markSaved() {
+  hasUnsavedChanges = false;
+  setBadge('bg-success-subtle text-success border border-success-subtle', '<i class="bi bi-check-circle"></i> Saved');
+  if (saveBtn) saveBtn.classList.remove('btn-save-dirty');
 }
 
 function escapeHtml(str) {
@@ -1503,7 +1434,7 @@ function escapeHtml(str) {
 function scrollToSection(event, targetId) {
   event.preventDefault();
   const targetEl = document.getElementById(targetId);
-  if (!targetEl) return;
+  if (!targetEl || targetEl.classList.contains('section-hidden')) return;
 
   document.querySelectorAll('.sidebar-nav-item').forEach((item) => {
     item.classList.remove('is-active');
@@ -1517,69 +1448,65 @@ function scrollToSection(event, targetId) {
 }
 
 function updateVisibleCountStat() {
-  const allCards = document.querySelectorAll('#pageSectionsContainer > section[data-instance-id]');
-  const visibleCards = Array.from(allCards).filter(c => !c.classList.contains('section-hidden'));
+  const navItems = document.querySelectorAll('#unifiedSidebarNav > .sidebar-nav-item[data-sidebar-instance]');
+  const visibleItems = Array.from(navItems).filter(i => i.dataset.visible === '1');
   const statEl = document.getElementById('visibleSectionCountStat');
   if (statEl) {
-    statEl.textContent = `${visibleCards.length} / ${allCards.length}`;
+    statEl.textContent = `${visibleItems.length} / ${navItems.length}`;
   }
 }
 
-async function toggleSectionVisibility(instanceId) {
+function toggleSectionVisibility(instanceId) {
+  const navItem = document.querySelector(`[data-sidebar-instance="${CSS.escape(instanceId)}"]`);
   const card = document.querySelector(`section[data-instance-id="${CSS.escape(instanceId)}"]`);
-  if (!card) return;
+  if (!navItem || !card) return;
 
-  const currentlyHidden = card.classList.contains('section-hidden');
-  const nextVisible = currentlyHidden ? 1 : 0;
+  const isCurrentlyVisible = navItem.dataset.visible === '1';
+  const nextVisible = isCurrentlyVisible ? '0' : '1';
+  navItem.dataset.visible = nextVisible;
 
-  setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-arrow-repeat"></i> Updating Visibility...');
+  const eyeBtn = navItem.querySelector('.sidebar-icon-btn:not(.btn-sec-del)');
+  const eyeIcon = eyeBtn ? eyeBtn.querySelector('i') : null;
 
-  const formData = new URLSearchParams();
-  formData.append('ajax_action', 'toggle_visibility');
-  formData.append('instance_id', instanceId);
-  formData.append('is_visible', String(nextVisible));
-
-  try {
-    const res = await fetch('index.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: formData.toString()
-    });
-    const data = await res.json();
-    if (data.ok) {
-      const cardLabel = card.querySelector('.vis-status-label');
-      const navItem = document.querySelector(`[data-sidebar-instance="${CSS.escape(instanceId)}"]`);
-      const navEyeBtn = navItem ? navItem.querySelector('.sidebar-eye-btn') : null;
-      const navEyeIcon = navEyeBtn ? navEyeBtn.querySelector('i') : null;
-
-      if (nextVisible === 1) {
-        card.classList.remove('section-hidden');
-        if (cardLabel) cardLabel.textContent = 'Visible in App';
-
-        if (navItem) navItem.classList.remove('is-hidden-nav');
-        if (navEyeBtn) {
-          navEyeBtn.classList.remove('is-closed');
-          navEyeBtn.title = 'Visible in App (Click to Hide)';
-        }
-        if (navEyeIcon) navEyeIcon.className = 'bi bi-eye';
-      } else {
-        card.classList.add('section-hidden');
-        if (cardLabel) cardLabel.textContent = 'Hidden in App';
-
-        if (navItem) navItem.classList.add('is-hidden-nav');
-        if (navEyeBtn) {
-          navEyeBtn.classList.add('is-closed');
-          navEyeBtn.title = 'Hidden in App (Click to Show)';
-        }
-        if (navEyeIcon) navEyeIcon.className = 'bi bi-eye-slash';
-      }
-
-      updateVisibleCountStat();
-      setBadge('bg-success-subtle text-success border border-success-subtle', '<i class="bi bi-check-circle"></i> Visibility Updated');
+  if (nextVisible === '1') {
+    card.classList.remove('section-hidden');
+    navItem.classList.remove('is-hidden-nav');
+    if (eyeBtn) {
+      eyeBtn.classList.remove('is-closed');
+      eyeBtn.title = 'Hide Section';
     }
-  } catch (err) {
-    setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Visibility Failed');
+    if (eyeIcon) eyeIcon.className = 'bi bi-eye';
+  } else {
+    card.classList.add('section-hidden');
+    navItem.classList.add('is-hidden-nav');
+    if (eyeBtn) {
+      eyeBtn.classList.add('is-closed');
+      eyeBtn.title = 'Show Section';
+    }
+    if (eyeIcon) eyeIcon.className = 'bi bi-eye-slash';
   }
+
+  updateVisibleCountStat();
+  markUnsaved();
+}
+
+function deleteSectionFromSidebar(instanceId) {
+  const navItems = document.querySelectorAll('#unifiedSidebarNav > .sidebar-nav-item[data-sidebar-instance]');
+  if (navItems.length <= 1) {
+    alert('Kam se kam ek section rehna zaroori hai.');
+    return;
+  }
+  if (!confirm('Kya aap is section ko delete karna chahte hain? (Top par Save click karne par permanent delete hoga)')) {
+    return;
+  }
+
+  const navItem = document.querySelector(`[data-sidebar-instance="${CSS.escape(instanceId)}"]`);
+  const card = document.querySelector(`section[data-instance-id="${CSS.escape(instanceId)}"]`);
+  if (navItem) navItem.remove();
+  if (card) card.remove();
+
+  updateVisibleCountStat();
+  markUnsaved();
 }
 
 function syncCardsOrderWithSidebar() {
@@ -1596,6 +1523,48 @@ function syncCardsOrderWithSidebar() {
       sectionsContainer.appendChild(card);
     }
   });
+}
+
+async function saveDashboardLayout() {
+  const sidebarNav = document.getElementById('unifiedSidebarNav');
+  if (!sidebarNav) return;
+
+  const sectionsPayload = Array.from(sidebarNav.querySelectorAll(':scope > .sidebar-nav-item[data-sidebar-instance]'))
+    .map(item => ({
+      instance_id: item.dataset.sidebarInstance,
+      is_visible: item.dataset.visible === '1' ? 1 : 0
+    }));
+
+  const itemOrders = {};
+  document.querySelectorAll('.sortable-list[data-table]').forEach((listEl) => {
+    const tableName = listEl.dataset.table;
+    if (!itemOrders[tableName]) {
+      itemOrders[tableName] = Array.from(listEl.querySelectorAll('.sortable-row')).map(row => row.dataset.id);
+    }
+  });
+
+  setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-arrow-repeat"></i> Saving...');
+
+  const formData = new URLSearchParams();
+  formData.append('ajax_action', 'save_dashboard_layout');
+  formData.append('sections', JSON.stringify(sectionsPayload));
+  formData.append('item_orders', JSON.stringify(itemOrders));
+
+  try {
+    const res = await fetch('index.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formData.toString()
+    });
+    const data = await res.json();
+    if (data.ok) {
+      markSaved();
+    } else {
+      setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Save Failed');
+    }
+  } catch (err) {
+    setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Save Failed');
+  }
 }
 
 function openEditModal(btn) {
@@ -1700,71 +1669,34 @@ if (pageRuleList) {
   });
 }
 
-// Reorder sections directly on the left Dashboard & sync right-side cards
 const sidebarNav = document.getElementById('unifiedSidebarNav');
 if (sidebarNav) {
   new Sortable(sidebarNav, {
     handle: '.sidebar-drag',
     animation: 170,
-    onEnd: async () => {
+    onEnd: () => {
       syncCardsOrderWithSidebar();
-      const instances = Array.from(sidebarNav.querySelectorAll(':scope > .sidebar-nav-item[data-sidebar-instance]'))
-        .map(item => item.dataset.sidebarInstance);
-
-      setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-arrow-repeat"></i> Saving Section Order...');
-
-      const formData = new URLSearchParams();
-      formData.append('ajax_action', 'reorder_sections');
-      formData.append('instances', JSON.stringify(instances));
-
-      try {
-        const res = await fetch('index.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: formData.toString()
-        });
-        const data = await res.json();
-        if (data.ok) {
-          setBadge('bg-success-subtle text-success border border-success-subtle', '<i class="bi bi-check-circle"></i> Section Order Saved');
-        }
-      } catch (err) {
-        setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Section Save Failed');
-      }
+      markUnsaved();
     }
   });
 }
 
 document.querySelectorAll('.sortable-list[data-table]').forEach((listEl) => {
-  const tableName = listEl.dataset.table;
-
   new Sortable(listEl, {
     handle: '.drag-handle',
     animation: 160,
     ghostClass: 'bg-light',
-    onEnd: async () => {
-      const ids = Array.from(listEl.querySelectorAll('.sortable-row')).map(row => row.dataset.id);
-      setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-arrow-repeat"></i> Saving Order...');
-
-      const formData = new URLSearchParams();
-      formData.append('ajax_action', 'reorder');
-      formData.append('table', tableName);
-      formData.append('ids', JSON.stringify(ids));
-
-      try {
-        const res = await fetch('index.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: formData.toString()
-        });
-        const data = await res.json();
-        if (data.ok) {
-          setBadge('bg-success-subtle text-success border border-success-subtle', '<i class="bi bi-check-circle"></i> Order Saved');
-        }
-      } catch (err) {
-        setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Order Save Failed');
-      }
+    onEnd: () => {
+      markUnsaved();
     }
   });
+});
+
+window.addEventListener('beforeunload', (e) => {
+  if (hasUnsavedChanges) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
 });
 </script>
 </body>
