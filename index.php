@@ -688,7 +688,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     <aside class="col-md-3 col-lg-2 sidebar p-3">
       <div class="brand-logo-wrap">
         <img
-          src="Tecmac-Logo-png-black_1.png"
+          src="https://techmacdigital.com/wp-content/uploads/2025/04/Tecmac-Logo-png-black-13-removebg-preview.png"
           alt="TECHMAC DIGITAL SOLUTIONS"
           class="brand-logo-img"
           onerror="this.style.display='none'; document.getElementById('brandFallbackText').style.display='block';"
