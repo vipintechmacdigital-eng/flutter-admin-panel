@@ -100,63 +100,275 @@ try {
     }
 } catch (Throwable $e) {}
 
-// AJAX: Save entire dashboard layout (order + visibility + deletions) on Save button click
-if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'save_dashboard_layout')) {
+function applyItemEdit(PDO $pdo, string $table, int $id, array $data): void {
+    if ($id <= 0) return;
+    if ($table === 'banners') {
+        $pdo->prepare("UPDATE banners SET title = ?, image_url = ?, redirect_type = ?, redirect_value = ? WHERE id = ?")
+            ->execute([
+                trim($data['title'] ?? ''),
+                trim($data['image_url'] ?? ''),
+                $data['redirect_type'] ?? 'collection',
+                trim($data['redirect_value'] ?? ''),
+                $id,
+            ]);
+    } elseif ($table === 'curated_sections') {
+        $pdo->prepare("UPDATE curated_sections SET section_title = ?, shopify_collection_handle = ?, badge_text = ? WHERE id = ?")
+            ->execute([
+                trim($data['section_title'] ?? ''),
+                trim($data['shopify_collection_handle'] ?? ''),
+                trim($data['badge_text'] ?? 'Trending'),
+                $id,
+            ]);
+    } elseif ($table === 'collection_list') {
+        $pdo->prepare("UPDATE collection_list SET title = ?, collection_handle = ?, image_url = ? WHERE id = ?")
+            ->execute([
+                trim($data['title'] ?? ''),
+                trim($data['collection_handle'] ?? ''),
+                trim($data['image_url'] ?? ''),
+                $id,
+            ]);
+    } elseif ($table === 'multicolumn_items') {
+        $pdo->prepare("UPDATE multicolumn_items SET heading = ?, description = ?, image_url = ?, link_url = ? WHERE id = ?")
+            ->execute([
+                trim($data['heading'] ?? ''),
+                trim($data['description'] ?? ''),
+                trim($data['image_url'] ?? ''),
+                trim($data['link_url'] ?? ''),
+                $id,
+            ]);
+    } elseif ($table === 'featured_products') {
+        $pdo->prepare("UPDATE featured_products SET product_handle = ?, badge_text = ?, custom_note = ? WHERE id = ?")
+            ->execute([
+                trim($data['product_handle'] ?? ''),
+                trim($data['badge_text'] ?? 'Featured'),
+                trim($data['custom_note'] ?? ''),
+                $id,
+            ]);
+    } elseif ($table === 'shop_by_brand') {
+        $pdo->prepare("UPDATE shop_by_brand SET brand_name = ?, logo_url = ?, search_query = ? WHERE id = ?")
+            ->execute([
+                trim($data['brand_name'] ?? ''),
+                trim($data['logo_url'] ?? ''),
+                trim($data['search_query'] ?? ''),
+                $id,
+            ]);
+    } elseif ($table === 'testimonials') {
+        $rating = max(1, min(5, (int)($data['rating'] ?? 5)));
+        $pdo->prepare("UPDATE testimonials SET customer_name = ?, location = ?, rating = ?, review_text = ? WHERE id = ?")
+            ->execute([
+                trim($data['customer_name'] ?? ''),
+                trim($data['location'] ?? ''),
+                $rating,
+                trim($data['review_text'] ?? ''),
+                $id,
+            ]);
+    } elseif ($table === 'usp_items') {
+        $pdo->prepare("UPDATE usp_items SET title = ?, subtitle = ?, icon_name = ? WHERE id = ?")
+            ->execute([
+                trim($data['title'] ?? ''),
+                trim($data['subtitle'] ?? ''),
+                trim($data['icon_name'] ?? 'verified'),
+                $id,
+            ]);
+    }
+}
+
+function applyItemInsert(PDO $pdo, string $table, array $data, int $sortOrder = 0): int {
+    if ($table === 'banners') {
+        $pdo->prepare("INSERT INTO banners (title, image_url, redirect_type, redirect_value, sort_order) VALUES (?, ?, ?, ?, ?)")
+            ->execute([
+                trim($data['title'] ?? ''),
+                trim($data['image_url'] ?? ''),
+                $data['redirect_type'] ?? 'collection',
+                trim($data['redirect_value'] ?? ''),
+                $sortOrder,
+            ]);
+    } elseif ($table === 'curated_sections') {
+        $pdo->prepare("INSERT INTO curated_sections (section_title, shopify_collection_handle, badge_text, sort_order) VALUES (?, ?, ?, ?)")
+            ->execute([
+                trim($data['section_title'] ?? ''),
+                trim($data['shopify_collection_handle'] ?? ''),
+                trim($data['badge_text'] ?? 'Trending'),
+                $sortOrder,
+            ]);
+    } elseif ($table === 'collection_list') {
+        $pdo->prepare("INSERT INTO collection_list (title, collection_handle, image_url, sort_order) VALUES (?, ?, ?, ?)")
+            ->execute([
+                trim($data['title'] ?? ''),
+                trim($data['collection_handle'] ?? ''),
+                trim($data['image_url'] ?? ''),
+                $sortOrder,
+            ]);
+    } elseif ($table === 'multicolumn_items') {
+        $pdo->prepare("INSERT INTO multicolumn_items (heading, description, image_url, link_url, sort_order) VALUES (?, ?, ?, ?, ?)")
+            ->execute([
+                trim($data['heading'] ?? ''),
+                trim($data['description'] ?? ''),
+                trim($data['image_url'] ?? ''),
+                trim($data['link_url'] ?? ''),
+                $sortOrder,
+            ]);
+    } elseif ($table === 'featured_products') {
+        $pdo->prepare("INSERT INTO featured_products (badge_text, product_handle, custom_note, sort_order) VALUES (?, ?, ?, ?)")
+            ->execute([
+                trim($data['badge_text'] ?? 'Featured'),
+                trim($data['product_handle'] ?? ''),
+                trim($data['custom_note'] ?? ''),
+                $sortOrder,
+            ]);
+    } elseif ($table === 'shop_by_brand') {
+        $pdo->prepare("INSERT INTO shop_by_brand (brand_name, logo_url, search_query, sort_order) VALUES (?, ?, ?, ?)")
+            ->execute([
+                trim($data['brand_name'] ?? ''),
+                trim($data['logo_url'] ?? ''),
+                trim($data['search_query'] ?? ''),
+                $sortOrder,
+            ]);
+    } elseif ($table === 'testimonials') {
+        $rating = max(1, min(5, (int)($data['rating'] ?? 5)));
+        $pdo->prepare("INSERT INTO testimonials (customer_name, location, rating, review_text, sort_order) VALUES (?, ?, ?, ?, ?)")
+            ->execute([
+                trim($data['customer_name'] ?? ''),
+                trim($data['location'] ?? ''),
+                $rating,
+                trim($data['review_text'] ?? ''),
+                $sortOrder,
+            ]);
+    } elseif ($table === 'usp_items') {
+        $pdo->prepare("INSERT INTO usp_items (title, subtitle, icon_name, sort_order) VALUES (?, ?, ?, ?)")
+            ->execute([
+                trim($data['title'] ?? ''),
+                trim($data['subtitle'] ?? ''),
+                trim($data['icon_name'] ?? 'verified'),
+                $sortOrder,
+            ]);
+    }
+    return (int)$pdo->lastInsertId();
+}
+
+// AJAX: Commit all staged changes ONLY when top Save button is clicked
+if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['ajax_action'] ?? '') === 'commit_all_changes')) {
     header('Content-Type: application/json');
     $sections = json_decode($_POST['sections'] ?? '[]', true);
     $itemOrders = json_decode($_POST['item_orders'] ?? '{}', true);
-
-    if (!is_array($sections) || empty($sections)) {
-        echo json_encode(['ok' => false, 'error' => 'No sections provided']);
-        exit;
-    }
+    $additions = json_decode($_POST['additions'] ?? '[]', true);
+    $edits = json_decode($_POST['edits'] ?? '[]', true);
+    $deletions = json_decode($_POST['deletions'] ?? '[]', true);
 
     try {
         $pdo->beginTransaction();
 
-        if ($hasInstanceCol) {
-            $keepIds = [];
-            $sql = $hasVisibleCol
-                ? "UPDATE page_sections SET sort_order = :ord, is_visible = :vis WHERE instance_id = :inst"
-                : "UPDATE page_sections SET sort_order = :ord WHERE instance_id = :inst";
-            $updSec = $pdo->prepare($sql);
-
-            foreach (array_values($sections) as $idx => $sec) {
-                $instId = trim((string)($sec['instance_id'] ?? ''));
-                if ($instId === '') continue;
-                $vis = !empty($sec['is_visible']) ? 1 : 0;
-                $keepIds[] = $instId;
-                $params = [':ord' => $idx + 1, ':inst' => $instId];
-                if ($hasVisibleCol) $params[':vis'] = $vis;
-                $updSec->execute($params);
-            }
-
-            if (!empty($keepIds)) {
-                $placeholders = implode(',', array_fill(0, count($keepIds), '?'));
-                $delStmt = $pdo->prepare("DELETE FROM page_sections WHERE instance_id NOT IN ($placeholders)");
-                $delStmt->execute($keepIds);
-            }
-        } else {
-            $updByKey = $pdo->prepare("UPDATE page_sections SET sort_order = :ord WHERE section_key = :k");
-            foreach (array_values($sections) as $idx => $sec) {
-                $sKey = trim((string)($sec['section_key'] ?? ''));
-                if ($sKey === '') continue;
-                $updByKey->execute([':ord' => $idx + 1, ':k' => $sKey]);
+        // 1. Insert new section blocks added via + Add Section
+        if (is_array($sections)) {
+            foreach ($sections as $sec) {
+                if (!empty($sec['is_new']) && !empty($sec['instance_id']) && !empty($sec['section_key'])) {
+                    $sKey = trim((string)$sec['section_key']);
+                    $sInst = trim((string)$sec['instance_id']);
+                    $sLbl = trim((string)($sec['section_label'] ?? ($sectionTemplates[$sKey] ?? $sKey)));
+                    $sVis = !empty($sec['is_visible']) ? 1 : 0;
+                    if (array_key_exists($sKey, $sectionTemplates) && $hasInstanceCol) {
+                        if ($hasVisibleCol) {
+                            $pdo->prepare("INSERT IGNORE INTO page_sections (instance_id, section_key, section_label, is_visible, sort_order) VALUES (?, ?, ?, ?, 999)")
+                                ->execute([$sInst, $sKey, $sLbl, $sVis]);
+                        } else {
+                            $pdo->prepare("INSERT IGNORE INTO page_sections (instance_id, section_key, section_label, sort_order) VALUES (?, ?, ?, 999)")
+                                ->execute([$sInst, $sKey, $sLbl]);
+                        }
+                    }
+                }
             }
         }
 
+        // 2. Sync section order & visibility & deletions
+        if (is_array($sections) && !empty($sections)) {
+            if ($hasInstanceCol) {
+                $keepIds = [];
+                $sql = $hasVisibleCol
+                    ? "UPDATE page_sections SET sort_order = :ord, is_visible = :vis WHERE instance_id = :inst"
+                    : "UPDATE page_sections SET sort_order = :ord WHERE instance_id = :inst";
+                $updSec = $pdo->prepare($sql);
+
+                foreach (array_values($sections) as $idx => $sec) {
+                    $instId = trim((string)($sec['instance_id'] ?? ''));
+                    if ($instId === '') continue;
+                    $vis = !empty($sec['is_visible']) ? 1 : 0;
+                    $keepIds[] = $instId;
+                    $params = [':ord' => $idx + 1, ':inst' => $instId];
+                    if ($hasVisibleCol) $params[':vis'] = $vis;
+                    $updSec->execute($params);
+                }
+
+                if (!empty($keepIds)) {
+                    $placeholders = implode(',', array_fill(0, count($keepIds), '?'));
+                    $delStmt = $pdo->prepare("DELETE FROM page_sections WHERE instance_id NOT IN ($placeholders)");
+                    $delStmt->execute($keepIds);
+                }
+            } else {
+                $updByKey = $pdo->prepare("UPDATE page_sections SET sort_order = :ord WHERE section_key = :k");
+                foreach (array_values($sections) as $idx => $sec) {
+                    $sKey = trim((string)($sec['section_key'] ?? ''));
+                    if ($sKey === '') continue;
+                    $updByKey->execute([':ord' => $idx + 1, ':k' => $sKey]);
+                }
+            }
+        }
+
+        // 3. Apply pending additions (map tempId -> real DB id)
+        $tempIdMap = [];
+        if (is_array($additions)) {
+            foreach ($additions as $add) {
+                $table = $add['table'] ?? '';
+                if (!in_array($table, $allowedTables, true)) continue;
+                $realId = applyItemInsert($pdo, $table, $add['data'] ?? [], 999);
+                if (!empty($add['temp_id']) && $realId > 0) {
+                    $tempIdMap[$add['temp_id']] = $realId;
+                }
+            }
+        }
+
+        // 4. Apply pending edits
+        if (is_array($edits)) {
+            foreach ($edits as $ed) {
+                $table = $ed['table'] ?? '';
+                $rawId = $ed['id'] ?? '';
+                $id = isset($tempIdMap[$rawId]) ? $tempIdMap[$rawId] : (int)$rawId;
+                if ($id > 0 && in_array($table, $allowedTables, true)) {
+                    applyItemEdit($pdo, $table, $id, $ed['data'] ?? []);
+                }
+            }
+        }
+
+        // 5. Apply pending deletions
+        if (is_array($deletions)) {
+            foreach ($deletions as $del) {
+                $table = $del['table'] ?? '';
+                $rawId = $del['id'] ?? '';
+                if (!in_array($table, $allowedTables, true)) continue;
+                if (isset($tempIdMap[$rawId])) {
+                    $id = $tempIdMap[$rawId];
+                    $pdo->prepare("DELETE FROM {$table} WHERE id = :id")->execute([':id' => $id]);
+                } elseif (is_numeric($rawId) && (int)$rawId > 0) {
+                    $pdo->prepare("DELETE FROM {$table} WHERE id = :id")->execute([':id' => (int)$rawId]);
+                }
+            }
+        }
+
+        // 6. Apply item sort orders
         if (is_array($itemOrders)) {
             foreach ($itemOrders as $table => $ids) {
                 if (!in_array($table, $allowedTables, true) || !is_array($ids)) continue;
                 $updRow = $pdo->prepare("UPDATE {$table} SET sort_order = :ord WHERE id = :id");
-                foreach (array_values($ids) as $idx => $id) {
-                    $updRow->execute([':ord' => $idx + 1, ':id' => (int)$id]);
+                foreach (array_values($ids) as $idx => $rawId) {
+                    $id = isset($tempIdMap[$rawId]) ? $tempIdMap[$rawId] : (int)$rawId;
+                    if ($id > 0) {
+                        $updRow->execute([':ord' => $idx + 1, ':id' => $id]);
+                    }
                 }
             }
         }
 
         $pdo->commit();
-        echo json_encode(['ok' => true]);
+        echo json_encode(['ok' => true, 'temp_id_map' => $tempIdMap]);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
@@ -169,32 +381,6 @@ $toastType = 'success';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
-
-    if ($action === 'add_section_block') {
-        $chosenKey = trim($_POST['section_key'] ?? '');
-        $customLabel = trim($_POST['section_label'] ?? '');
-        if (array_key_exists($chosenKey, $sectionTemplates)) {
-            $label = $customLabel !== '' ? $customLabel : $sectionTemplates[$chosenKey];
-            $newInstanceId = 'sec_' . $chosenKey . '_' . substr(bin2hex(random_bytes(4)), 0, 8);
-            try {
-                $maxOrd = (int)$pdo->query("SELECT COALESCE(MAX(sort_order), 0) FROM page_sections")->fetchColumn();
-                if ($hasInstanceCol && $hasVisibleCol) {
-                    $ins = $pdo->prepare("INSERT INTO page_sections (instance_id, section_key, section_label, is_visible, sort_order) VALUES (?, ?, ?, 1, ?)");
-                    $ins->execute([$newInstanceId, $chosenKey, $label, $maxOrd + 1]);
-                } elseif ($hasInstanceCol) {
-                    $ins = $pdo->prepare("INSERT INTO page_sections (instance_id, section_key, section_label, sort_order) VALUES (?, ?, ?, ?)");
-                    $ins->execute([$newInstanceId, $chosenKey, $label, $maxOrd + 1]);
-                } else {
-                    $ins = $pdo->prepare("INSERT IGNORE INTO page_sections (section_key, section_label, sort_order) VALUES (?, ?, ?)");
-                    $ins->execute([$chosenKey, $label, $maxOrd + 1]);
-                }
-                $toast = 'New "' . $label . '" section added to dashboard!';
-            } catch (Throwable $e) {
-                $toast = 'Could not add section block: ' . $e->getMessage();
-                $toastType = 'danger';
-            }
-        }
-    }
 
     if ($action === 'save_page_rule') {
         $pageType = ($_POST['page_type'] ?? 'collection') === 'product' ? 'product' : 'collection';
@@ -227,185 +413,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $toast = 'Could not save page rule: ' . $e->getMessage();
             $toastType = 'danger';
         }
-    }
-
-    if ($action === 'edit_item') {
-        $table = $_POST['table'] ?? '';
-        $id = (int)($_POST['id'] ?? 0);
-
-        if ($id > 0 && in_array($table, $allowedTables, true)) {
-            if ($table === 'banners') {
-                $pdo->prepare("UPDATE banners SET title = ?, image_url = ?, redirect_type = ?, redirect_value = ? WHERE id = ?")
-                    ->execute([
-                        trim($_POST['title'] ?? ''),
-                        trim($_POST['image_url'] ?? ''),
-                        $_POST['redirect_type'] ?? 'collection',
-                        trim($_POST['redirect_value'] ?? ''),
-                        $id,
-                    ]);
-            } elseif ($table === 'curated_sections') {
-                $pdo->prepare("UPDATE curated_sections SET section_title = ?, shopify_collection_handle = ?, badge_text = ? WHERE id = ?")
-                    ->execute([
-                        trim($_POST['section_title'] ?? ''),
-                        trim($_POST['shopify_collection_handle'] ?? ''),
-                        trim($_POST['badge_text'] ?? 'Trending'),
-                        $id,
-                    ]);
-            } elseif ($table === 'collection_list') {
-                $pdo->prepare("UPDATE collection_list SET title = ?, collection_handle = ?, image_url = ? WHERE id = ?")
-                    ->execute([
-                        trim($_POST['title'] ?? ''),
-                        trim($_POST['collection_handle'] ?? ''),
-                        trim($_POST['image_url'] ?? ''),
-                        $id,
-                    ]);
-            } elseif ($table === 'multicolumn_items') {
-                $pdo->prepare("UPDATE multicolumn_items SET heading = ?, description = ?, image_url = ?, link_url = ? WHERE id = ?")
-                    ->execute([
-                        trim($_POST['heading'] ?? ''),
-                        trim($_POST['description'] ?? ''),
-                        trim($_POST['image_url'] ?? ''),
-                        trim($_POST['link_url'] ?? ''),
-                        $id,
-                    ]);
-            } elseif ($table === 'featured_products') {
-                $pdo->prepare("UPDATE featured_products SET product_handle = ?, badge_text = ?, custom_note = ? WHERE id = ?")
-                    ->execute([
-                        trim($_POST['product_handle'] ?? ''),
-                        trim($_POST['badge_text'] ?? 'Featured'),
-                        trim($_POST['custom_note'] ?? ''),
-                        $id,
-                    ]);
-            } elseif ($table === 'shop_by_brand') {
-                $pdo->prepare("UPDATE shop_by_brand SET brand_name = ?, logo_url = ?, search_query = ? WHERE id = ?")
-                    ->execute([
-                        trim($_POST['brand_name'] ?? ''),
-                        trim($_POST['logo_url'] ?? ''),
-                        trim($_POST['search_query'] ?? ''),
-                        $id,
-                    ]);
-            } elseif ($table === 'testimonials') {
-                $rating = max(1, min(5, (int)($_POST['rating'] ?? 5)));
-                $pdo->prepare("UPDATE testimonials SET customer_name = ?, location = ?, rating = ?, review_text = ? WHERE id = ?")
-                    ->execute([
-                        trim($_POST['customer_name'] ?? ''),
-                        trim($_POST['location'] ?? ''),
-                        $rating,
-                        trim($_POST['review_text'] ?? ''),
-                        $id,
-                    ]);
-            } elseif ($table === 'usp_items') {
-                $pdo->prepare("UPDATE usp_items SET title = ?, subtitle = ?, icon_name = ? WHERE id = ?")
-                    ->execute([
-                        trim($_POST['title'] ?? ''),
-                        trim($_POST['subtitle'] ?? ''),
-                        trim($_POST['icon_name'] ?? 'verified'),
-                        $id,
-                    ]);
-            }
-            $toast = 'Item updated successfully!';
-        }
-    }
-
-    if ($action === 'delete_item') {
-        $table = $_POST['table'] ?? '';
-        $id = (int)($_POST['id'] ?? 0);
-        if (in_array($table, $allowedTables, true) && $id > 0) {
-            $pdo->prepare("DELETE FROM {$table} WHERE id = :id")->execute([':id' => $id]);
-            $toast = 'Item removed.';
-        }
-    }
-
-    if ($action === 'add_banner') {
-        $pdo->prepare("INSERT INTO banners (title, image_url, redirect_type, redirect_value, sort_order) VALUES (?, ?, ?, ?, ?)")
-            ->execute([
-                trim($_POST['title'] ?? ''),
-                trim($_POST['image_url'] ?? ''),
-                $_POST['redirect_type'] ?? 'collection',
-                trim($_POST['redirect_value'] ?? ''),
-                (int)($_POST['sort_order'] ?? 0),
-            ]);
-        $toast = 'Banner added!';
-    }
-
-    if ($action === 'add_curated') {
-        $pdo->prepare("INSERT INTO curated_sections (section_title, shopify_collection_handle, badge_text, sort_order) VALUES (?, ?, ?, ?)")
-            ->execute([
-                trim($_POST['section_title'] ?? ''),
-                trim($_POST['shopify_collection_handle'] ?? ''),
-                trim($_POST['badge_text'] ?? 'Trending'),
-                (int)($_POST['sort_order'] ?? 0),
-            ]);
-        $toast = 'Curated section added!';
-    }
-
-    if ($action === 'add_collection_item') {
-        $pdo->prepare("INSERT INTO collection_list (title, collection_handle, image_url, sort_order) VALUES (?, ?, ?, ?)")
-            ->execute([
-                trim($_POST['title'] ?? ''),
-                trim($_POST['collection_handle'] ?? ''),
-                trim($_POST['image_url'] ?? ''),
-                (int)($_POST['sort_order'] ?? 0),
-            ]);
-        $toast = 'Collection item added!';
-    }
-
-    if ($action === 'add_multicolumn') {
-        $pdo->prepare("INSERT INTO multicolumn_items (heading, description, image_url, link_url, sort_order) VALUES (?, ?, ?, ?, ?)")
-            ->execute([
-                trim($_POST['heading'] ?? ''),
-                trim($_POST['description'] ?? ''),
-                trim($_POST['image_url'] ?? ''),
-                trim($_POST['link_url'] ?? ''),
-                (int)($_POST['sort_order'] ?? 0),
-            ]);
-        $toast = 'Multicolumn card added!';
-    }
-
-    if ($action === 'add_featured_product') {
-        $pdo->prepare("INSERT INTO featured_products (badge_text, product_handle, custom_note, sort_order) VALUES (?, ?, ?, ?)")
-            ->execute([
-                trim($_POST['badge_text'] ?? 'Featured'),
-                trim($_POST['product_handle'] ?? ''),
-                trim($_POST['custom_note'] ?? ''),
-                (int)($_POST['sort_order'] ?? 0),
-            ]);
-        $toast = 'Featured product added!';
-    }
-
-    if ($action === 'add_brand') {
-        $pdo->prepare("INSERT INTO shop_by_brand (brand_name, logo_url, search_query, sort_order) VALUES (?, ?, ?, ?)")
-            ->execute([
-                trim($_POST['brand_name'] ?? ''),
-                trim($_POST['logo_url'] ?? ''),
-                trim($_POST['search_query'] ?? ''),
-                (int)($_POST['sort_order'] ?? 0),
-            ]);
-        $toast = 'Brand added!';
-    }
-
-    if ($action === 'add_testimonial') {
-        $rating = max(1, min(5, (int)($_POST['rating'] ?? 5)));
-        $pdo->prepare("INSERT INTO testimonials (customer_name, location, rating, review_text, sort_order) VALUES (?, ?, ?, ?, ?)")
-            ->execute([
-                trim($_POST['customer_name'] ?? ''),
-                trim($_POST['location'] ?? ''),
-                $rating,
-                trim($_POST['review_text'] ?? ''),
-                (int)($_POST['sort_order'] ?? 0),
-            ]);
-        $toast = 'Testimonial added!';
-    }
-
-    if ($action === 'add_usp') {
-        $pdo->prepare("INSERT INTO usp_items (title, subtitle, icon_name, sort_order) VALUES (?, ?, ?, ?)")
-            ->execute([
-                trim($_POST['title'] ?? ''),
-                trim($_POST['subtitle'] ?? ''),
-                trim($_POST['icon_name'] ?? 'verified'),
-                (int)($_POST['sort_order'] ?? 0),
-            ]);
-        $toast = 'USP highlight added!';
     }
 }
 
@@ -882,6 +889,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
             class="sidebar-nav-item <?= $sVis ? '' : 'is-hidden-nav' ?>"
             data-sidebar-instance="<?= htmlspecialchars($sInst) ?>"
             data-section-key="<?= htmlspecialchars($sKey) ?>"
+            data-section-label="<?= htmlspecialchars($sLabel) ?>"
             data-visible="<?= $sVis ? '1' : '0' ?>"
           >
             <span class="sidebar-drag" title="Drag up/down"><i class="bi bi-grip-vertical"></i></span>
@@ -928,14 +936,14 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <div class="topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
           <h4 class="fw-bold mb-1">Storefront & Page Sections Studio</h4>
-          <div class="text-muted small">Drag, hide/show, or delete sections on the left; <strong>Save</strong> appears when changes are made.</div>
+          <div class="text-muted small">Changes stay in draft until you click <strong>Save</strong>. Nothing is final until saved here.</div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <input type="text" id="quickFilterInput" class="form-control form-control-sm" style="width:170px;" placeholder="Filter items...">
           <button type="button" class="btn btn-sm btn-outline-accent" data-bs-toggle="modal" data-bs-target="#addSectionModal">
             <i class="bi bi-plus-lg"></i> Add Section
           </button>
-          <button type="button" id="saveDashboardBtn" class="btn btn-sm btn-shopify" style="display: none;" onclick="saveDashboardLayout()">
+          <button type="button" id="saveDashboardBtn" class="btn btn-sm btn-shopify" style="display: none;" onclick="commitAllChanges()">
             <i class="bi bi-floppy me-1"></i> Save
           </button>
           <div id="orderSaveBadge" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
@@ -955,7 +963,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         <div class="col-6 col-md-3">
           <div class="stat-pill">
             <div class="text-muted small fw-medium">Banners</div>
-            <div class="fs-4 fw-bold mt-1"><?= count($banners) ?></div>
+            <div class="fs-4 fw-bold mt-1" id="statBannersCount"><?= count($banners) ?></div>
           </div>
         </div>
         <div class="col-6 col-md-3">
@@ -967,13 +975,13 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         <div class="col-6 col-md-3">
           <div class="stat-pill">
             <div class="text-muted small fw-medium">Brands & Collections</div>
-            <div class="fs-4 fw-bold mt-1"><?= count($brands) + count($collectionList) ?></div>
+            <div class="fs-4 fw-bold mt-1" id="statBrandsColsCount"><?= count($brands) + count($collectionList) ?></div>
           </div>
         </div>
         <div class="col-6 col-md-3">
           <div class="stat-pill">
             <div class="text-muted small fw-medium">Featured & Reviews</div>
-            <div class="fs-4 fw-bold mt-1"><?= count($featuredProducts) + count($testimonials) ?></div>
+            <div class="fs-4 fw-bold mt-1" id="statFeatRevCount"><?= count($featuredProducts) + count($testimonials) ?></div>
           </div>
         </div>
       </div>
@@ -1050,7 +1058,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
       </section>
 
-      <!-- PAGE SECTIONS CONTAINER (Synced with Dashboard sidebar order & eye visibility) -->
+      <!-- PAGE SECTIONS CONTAINER -->
       <div id="pageSectionsContainer">
         <?php foreach ($orderedSections as $secMeta): ?>
           <?php
@@ -1071,13 +1079,12 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                   <small class="text-muted">Type: <code><?= htmlspecialchars($secKey) ?></code></small>
                 </div>
               </div>
-              <span class="meta-chip">Drag items to reorder</span>
+              <span class="meta-chip">Draft changes apply on Save</span>
             </div>
 
             <div class="card-body p-4">
               <?php if ($secKey === 'banners'): ?>
-                <form method="POST" class="row g-2 mb-4">
-                  <input type="hidden" name="action" value="add_banner">
+                <form class="row g-2 mb-4 draft-add-form" data-table="banners">
                   <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="Banner Title" required></div>
                   <div class="col-md-4"><input type="text" name="image_url" class="form-control" placeholder="Image URL" required></div>
                   <div class="col-md-2">
@@ -1097,21 +1104,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle" title="Drag row"><i class="bi bi-grip-vertical"></i></span>
                         <img class="thumb-img" src="<?= htmlspecialchars($b['image_url']) ?>" alt="" onerror="this.style.display='none'">
-                        <div>
-                          <div class="fw-semibold"><?= htmlspecialchars($b['title']) ?></div>
-                          <small class="text-muted"><?= htmlspecialchars($b['redirect_type']) ?>: <?= htmlspecialchars($b['redirect_value']) ?></small>
+                        <div class="row-summary">
+                          <div class="fw-semibold row-title"><?= htmlspecialchars($b['title']) ?></div>
+                          <small class="text-muted row-sub"><?= htmlspecialchars($b['redirect_type']) ?>: <?= htmlspecialchars($b['redirect_value']) ?></small>
                         </div>
                       </div>
                       <div class="d-flex align-items-center gap-2">
-                        <button type="button" class="btn-edit-soft" data-table="banners" data-row='<?= htmlspecialchars(json_encode($b), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                        <button type="button" class="btn-edit-soft" data-table="banners" data-id="<?= (int)$b['id'] ?>" data-row='<?= htmlspecialchars(json_encode($b), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
                           <i class="bi bi-pencil-square"></i> Edit
                         </button>
-                        <form method="POST" class="m-0">
-                          <input type="hidden" name="action" value="delete_item">
-                          <input type="hidden" name="table" value="banners">
-                          <input type="hidden" name="id" value="<?= (int)$b['id'] ?>">
-                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                        </form>
+                        <button type="button" class="btn-delete-soft" onclick="stageDeleteRow(this, 'banners', '<?= (int)$b['id'] ?>')">
+                          <i class="bi bi-trash3"></i> Delete
+                        </button>
                       </div>
                     </div>
                   <?php endforeach; ?>
@@ -1119,8 +1123,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <?php endif; ?>
 
               <?php if ($secKey === 'curated_sections'): ?>
-                <form method="POST" class="row g-2 mb-4">
-                  <input type="hidden" name="action" value="add_curated">
+                <form class="row g-2 mb-4 draft-add-form" data-table="curated_sections">
                   <div class="col-md-4"><input type="text" name="section_title" class="form-control" placeholder="Section Title (e.g. Summer Deals)" required></div>
                   <div class="col-md-4"><input type="text" name="shopify_collection_handle" class="form-control" placeholder="Shopify Collection Handle" required></div>
                   <div class="col-md-2"><input type="text" name="badge_text" class="form-control" placeholder="Badge (e.g. HOT)"></div>
@@ -1132,21 +1135,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     <div class="sortable-row filterable-item" data-id="<?= (int)$c['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                        <div>
-                          <div class="fw-semibold"><?= htmlspecialchars($c['section_title']) ?> <span class="badge bg-success-subtle text-success ms-1"><?= htmlspecialchars($c['badge_text']) ?></span></div>
-                          <small class="text-muted">Handle: <code><?= htmlspecialchars($c['shopify_collection_handle']) ?></code></small>
+                        <div class="row-summary">
+                          <div class="fw-semibold row-title"><?= htmlspecialchars($c['section_title']) ?> <span class="badge bg-success-subtle text-success ms-1 row-badge"><?= htmlspecialchars($c['badge_text']) ?></span></div>
+                          <small class="text-muted row-sub">Handle: <code><?= htmlspecialchars($c['shopify_collection_handle']) ?></code></small>
                         </div>
                       </div>
                       <div class="d-flex align-items-center gap-2">
-                        <button type="button" class="btn-edit-soft" data-table="curated_sections" data-row='<?= htmlspecialchars(json_encode($c), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                        <button type="button" class="btn-edit-soft" data-table="curated_sections" data-id="<?= (int)$c['id'] ?>" data-row='<?= htmlspecialchars(json_encode($c), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
                           <i class="bi bi-pencil-square"></i> Edit
                         </button>
-                        <form method="POST" class="m-0">
-                          <input type="hidden" name="action" value="delete_item">
-                          <input type="hidden" name="table" value="curated_sections">
-                          <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
-                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                        </form>
+                        <button type="button" class="btn-delete-soft" onclick="stageDeleteRow(this, 'curated_sections', '<?= (int)$c['id'] ?>')">
+                          <i class="bi bi-trash3"></i> Delete
+                        </button>
                       </div>
                     </div>
                   <?php endforeach; ?>
@@ -1154,8 +1154,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <?php endif; ?>
 
               <?php if ($secKey === 'collection_list'): ?>
-                <form method="POST" class="row g-2 mb-4">
-                  <input type="hidden" name="action" value="add_collection_item">
+                <form class="row g-2 mb-4 draft-add-form" data-table="collection_list">
                   <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="Collection Title" required></div>
                   <div class="col-md-3"><input type="text" name="collection_handle" class="form-control" placeholder="Collection Handle" required></div>
                   <div class="col-md-4"><input type="text" name="image_url" class="form-control" placeholder="Image URL" required></div>
@@ -1168,21 +1167,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
                         <img class="thumb-img" src="<?= htmlspecialchars($item['image_url']) ?>" alt="" onerror="this.style.display='none'">
-                        <div>
-                          <div class="fw-semibold"><?= htmlspecialchars($item['title']) ?></div>
-                          <small class="text-muted">Handle: <?= htmlspecialchars($item['collection_handle']) ?></small>
+                        <div class="row-summary">
+                          <div class="fw-semibold row-title"><?= htmlspecialchars($item['title']) ?></div>
+                          <small class="text-muted row-sub">Handle: <?= htmlspecialchars($item['collection_handle']) ?></small>
                         </div>
                       </div>
                       <div class="d-flex align-items-center gap-2">
-                        <button type="button" class="btn-edit-soft" data-table="collection_list" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                        <button type="button" class="btn-edit-soft" data-table="collection_list" data-id="<?= (int)$item['id'] ?>" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
                           <i class="bi bi-pencil-square"></i> Edit
                         </button>
-                        <form method="POST" class="m-0">
-                          <input type="hidden" name="action" value="delete_item">
-                          <input type="hidden" name="table" value="collection_list">
-                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                        </form>
+                        <button type="button" class="btn-delete-soft" onclick="stageDeleteRow(this, 'collection_list', '<?= (int)$item['id'] ?>')">
+                          <i class="bi bi-trash3"></i> Delete
+                        </button>
                       </div>
                     </div>
                   <?php endforeach; ?>
@@ -1190,8 +1186,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <?php endif; ?>
 
               <?php if ($secKey === 'multicolumn_items'): ?>
-                <form method="POST" class="row g-2 mb-4">
-                  <input type="hidden" name="action" value="add_multicolumn">
+                <form class="row g-2 mb-4 draft-add-form" data-table="multicolumn_items">
                   <div class="col-md-3"><input type="text" name="heading" class="form-control" placeholder="Column Heading" required></div>
                   <div class="col-md-3"><input type="text" name="description" class="form-control" placeholder="Short Description" required></div>
                   <div class="col-md-2"><input type="text" name="image_url" class="form-control" placeholder="Image URL" required></div>
@@ -1205,21 +1200,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
                         <img class="thumb-img" src="<?= htmlspecialchars($item['image_url']) ?>" alt="" onerror="this.style.display='none'">
-                        <div>
-                          <div class="fw-semibold"><?= htmlspecialchars($item['heading']) ?></div>
-                          <small class="text-muted"><?= htmlspecialchars($item['description']) ?></small>
+                        <div class="row-summary">
+                          <div class="fw-semibold row-title"><?= htmlspecialchars($item['heading']) ?></div>
+                          <small class="text-muted row-sub"><?= htmlspecialchars($item['description']) ?></small>
                         </div>
                       </div>
                       <div class="d-flex align-items-center gap-2">
-                        <button type="button" class="btn-edit-soft" data-table="multicolumn_items" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                        <button type="button" class="btn-edit-soft" data-table="multicolumn_items" data-id="<?= (int)$item['id'] ?>" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
                           <i class="bi bi-pencil-square"></i> Edit
                         </button>
-                        <form method="POST" class="m-0">
-                          <input type="hidden" name="action" value="delete_item">
-                          <input type="hidden" name="table" value="multicolumn_items">
-                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                        </form>
+                        <button type="button" class="btn-delete-soft" onclick="stageDeleteRow(this, 'multicolumn_items', '<?= (int)$item['id'] ?>')">
+                          <i class="bi bi-trash3"></i> Delete
+                        </button>
                       </div>
                     </div>
                   <?php endforeach; ?>
@@ -1227,8 +1219,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <?php endif; ?>
 
               <?php if ($secKey === 'featured_products'): ?>
-                <form method="POST" class="row g-2 mb-4">
-                  <input type="hidden" name="action" value="add_featured_product">
+                <form class="row g-2 mb-4 draft-add-form" data-table="featured_products">
                   <div class="col-md-4"><input type="text" name="product_handle" class="form-control" placeholder="Shopify Product Handle" required></div>
                   <div class="col-md-3"><input type="text" name="badge_text" class="form-control" placeholder="Badge (e.g. Best Seller)"></div>
                   <div class="col-md-3"><input type="text" name="custom_note" class="form-control" placeholder="Highlight Note"></div>
@@ -1240,21 +1231,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     <div class="sortable-row filterable-item" data-id="<?= (int)$item['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                        <div>
-                          <div class="fw-semibold"><code><?= htmlspecialchars($item['product_handle']) ?></code> <span class="badge bg-primary-subtle text-primary ms-1"><?= htmlspecialchars($item['badge_text']) ?></span></div>
-                          <small class="text-muted"><?= htmlspecialchars($item['custom_note']) ?></small>
+                        <div class="row-summary">
+                          <div class="fw-semibold row-title"><code><?= htmlspecialchars($item['product_handle']) ?></code> <span class="badge bg-primary-subtle text-primary ms-1 row-badge"><?= htmlspecialchars($item['badge_text']) ?></span></div>
+                          <small class="text-muted row-sub"><?= htmlspecialchars($item['custom_note']) ?></small>
                         </div>
                       </div>
                       <div class="d-flex align-items-center gap-2">
-                        <button type="button" class="btn-edit-soft" data-table="featured_products" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                        <button type="button" class="btn-edit-soft" data-table="featured_products" data-id="<?= (int)$item['id'] ?>" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
                           <i class="bi bi-pencil-square"></i> Edit
                         </button>
-                        <form method="POST" class="m-0">
-                          <input type="hidden" name="action" value="delete_item">
-                          <input type="hidden" name="table" value="featured_products">
-                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                        </form>
+                        <button type="button" class="btn-delete-soft" onclick="stageDeleteRow(this, 'featured_products', '<?= (int)$item['id'] ?>')">
+                          <i class="bi bi-trash3"></i> Delete
+                        </button>
                       </div>
                     </div>
                   <?php endforeach; ?>
@@ -1262,8 +1250,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <?php endif; ?>
 
               <?php if ($secKey === 'shop_by_brand'): ?>
-                <form method="POST" class="row g-2 mb-4">
-                  <input type="hidden" name="action" value="add_brand">
+                <form class="row g-2 mb-4 draft-add-form" data-table="shop_by_brand">
                   <div class="col-md-3"><input type="text" name="brand_name" class="form-control" placeholder="Brand Name (e.g. BOSCH)" required></div>
                   <div class="col-md-4"><input type="text" name="logo_url" class="form-control" placeholder="Brand Logo URL" required></div>
                   <div class="col-md-3"><input type="text" name="search_query" class="form-control" placeholder="Filter / Search Query" required></div>
@@ -1276,21 +1263,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
                         <img class="thumb-img" src="<?= htmlspecialchars($item['logo_url']) ?>" alt="" onerror="this.style.display='none'">
-                        <div>
-                          <div class="fw-semibold"><?= htmlspecialchars($item['brand_name']) ?></div>
-                          <small class="text-muted">Query: <?= htmlspecialchars($item['search_query']) ?></small>
+                        <div class="row-summary">
+                          <div class="fw-semibold row-title"><?= htmlspecialchars($item['brand_name']) ?></div>
+                          <small class="text-muted row-sub">Query: <?= htmlspecialchars($item['search_query']) ?></small>
                         </div>
                       </div>
                       <div class="d-flex align-items-center gap-2">
-                        <button type="button" class="btn-edit-soft" data-table="shop_by_brand" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                        <button type="button" class="btn-edit-soft" data-table="shop_by_brand" data-id="<?= (int)$item['id'] ?>" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
                           <i class="bi bi-pencil-square"></i> Edit
                         </button>
-                        <form method="POST" class="m-0">
-                          <input type="hidden" name="action" value="delete_item">
-                          <input type="hidden" name="table" value="shop_by_brand">
-                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                        </form>
+                        <button type="button" class="btn-delete-soft" onclick="stageDeleteRow(this, 'shop_by_brand', '<?= (int)$item['id'] ?>')">
+                          <i class="bi bi-trash3"></i> Delete
+                        </button>
                       </div>
                     </div>
                   <?php endforeach; ?>
@@ -1298,8 +1282,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <?php endif; ?>
 
               <?php if ($secKey === 'testimonials'): ?>
-                <form method="POST" class="row g-2 mb-4">
-                  <input type="hidden" name="action" value="add_testimonial">
+                <form class="row g-2 mb-4 draft-add-form" data-table="testimonials">
                   <div class="col-md-2"><input type="text" name="customer_name" class="form-control" placeholder="Customer Name" required></div>
                   <div class="col-md-2"><input type="text" name="location" class="form-control" placeholder="City / State"></div>
                   <div class="col-md-1"><input type="number" name="rating" class="form-control" min="1" max="5" value="5"></div>
@@ -1312,21 +1295,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     <div class="sortable-row filterable-item" data-id="<?= (int)$item['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                        <div>
-                          <div class="fw-semibold"><?= htmlspecialchars($item['customer_name']) ?> <small class="text-muted">• <?= htmlspecialchars($item['location']) ?></small> <span class="text-warning ms-1">★ <?= (int)$item['rating'] ?>/5</span></div>
-                          <small class="text-muted">"<?= htmlspecialchars($item['review_text']) ?>"</small>
+                        <div class="row-summary">
+                          <div class="fw-semibold row-title"><?= htmlspecialchars($item['customer_name']) ?> <small class="text-muted row-loc">• <?= htmlspecialchars($item['location']) ?></small> <span class="text-warning ms-1 row-rating">★ <?= (int)$item['rating'] ?>/5</span></div>
+                          <small class="text-muted row-sub">"<?= htmlspecialchars($item['review_text']) ?>"</small>
                         </div>
                       </div>
                       <div class="d-flex align-items-center gap-2">
-                        <button type="button" class="btn-edit-soft" data-table="testimonials" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                        <button type="button" class="btn-edit-soft" data-table="testimonials" data-id="<?= (int)$item['id'] ?>" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
                           <i class="bi bi-pencil-square"></i> Edit
                         </button>
-                        <form method="POST" class="m-0">
-                          <input type="hidden" name="action" value="delete_item">
-                          <input type="hidden" name="table" value="testimonials">
-                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                        </form>
+                        <button type="button" class="btn-delete-soft" onclick="stageDeleteRow(this, 'testimonials', '<?= (int)$item['id'] ?>')">
+                          <i class="bi bi-trash3"></i> Delete
+                        </button>
                       </div>
                     </div>
                   <?php endforeach; ?>
@@ -1334,8 +1314,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
               <?php endif; ?>
 
               <?php if ($secKey === 'usp_items'): ?>
-                <form method="POST" class="row g-2 mb-4">
-                  <input type="hidden" name="action" value="add_usp">
+                <form class="row g-2 mb-4 draft-add-form" data-table="usp_items">
                   <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="USP Title (e.g. 100% Genuine)" required></div>
                   <div class="col-md-4"><input type="text" name="subtitle" class="form-control" placeholder="Subtitle (e.g. OEM Verified Parts)" required></div>
                   <div class="col-md-3"><input type="text" name="icon_name" class="form-control" placeholder="Icon key (e.g. verified, bolt)" value="verified"></div>
@@ -1347,21 +1326,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     <div class="sortable-row filterable-item" data-id="<?= (int)$item['id'] ?>">
                       <div class="d-flex align-items-center gap-3">
                         <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
-                        <div>
-                          <div class="fw-semibold"><?= htmlspecialchars($item['title']) ?> <span class="meta-chip ms-1"><?= htmlspecialchars($item['icon_name']) ?></span></div>
-                          <small class="text-muted"><?= htmlspecialchars($item['subtitle']) ?></small>
+                        <div class="row-summary">
+                          <div class="fw-semibold row-title"><?= htmlspecialchars($item['title']) ?> <span class="meta-chip ms-1 row-badge"><?= htmlspecialchars($item['icon_name']) ?></span></div>
+                          <small class="text-muted row-sub"><?= htmlspecialchars($item['subtitle']) ?></small>
                         </div>
                       </div>
                       <div class="d-flex align-items-center gap-2">
-                        <button type="button" class="btn-edit-soft" data-table="usp_items" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
+                        <button type="button" class="btn-edit-soft" data-table="usp_items" data-id="<?= (int)$item['id'] ?>" data-row='<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>' onclick="openEditModal(this)">
                           <i class="bi bi-pencil-square"></i> Edit
                         </button>
-                        <form method="POST" class="m-0">
-                          <input type="hidden" name="action" value="delete_item">
-                          <input type="hidden" name="table" value="usp_items">
-                          <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
-                          <button type="submit" class="btn-delete-soft"><i class="bi bi-trash3"></i> Delete</button>
-                        </form>
+                        <button type="button" class="btn-delete-soft" onclick="stageDeleteRow(this, 'usp_items', '<?= (int)$item['id'] ?>')">
+                          <i class="bi bi-trash3"></i> Delete
+                        </button>
                       </div>
                     </div>
                   <?php endforeach; ?>
@@ -1376,12 +1352,11 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   </div>
 </div>
 
-<!-- ADD SECTION MODAL -->
+<!-- ADD SECTION MODAL (Staged until Save button is clicked) -->
 <div class="modal fade" id="addSectionModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rounded-4 border-0 shadow">
-      <form method="POST">
-        <input type="hidden" name="action" value="add_section_block">
+      <form id="draftAddSectionForm">
         <div class="modal-header">
           <h5 class="modal-title fw-bold"><i class="bi bi-plus-circle text-accent me-1"></i> Add Section Block</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -1402,19 +1377,18 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn-shopify"><i class="bi bi-plus-lg me-1"></i> Add to Dashboard</button>
+          <button type="submit" class="btn-shopify"><i class="bi bi-plus-lg me-1"></i> Add to Draft</button>
         </div>
       </form>
     </div>
   </div>
 </div>
 
-<!-- UNIVERSAL EDIT MODAL -->
+<!-- UNIVERSAL EDIT MODAL (Staged until Save button is clicked) -->
 <div class="modal fade" id="editItemModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rounded-4 border-0 shadow">
-      <form method="POST">
-        <input type="hidden" name="action" value="edit_item">
+      <form id="draftEditItemForm">
         <input type="hidden" name="table" id="editTableInput">
         <input type="hidden" name="id" id="editIdInput">
         <div class="modal-header">
@@ -1424,7 +1398,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         <div class="modal-body" id="editModalFields"></div>
         <div class="modal-footer">
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn-shopify"><i class="bi bi-check2 me-1"></i> Save Changes</button>
+          <button type="submit" class="btn-shopify"><i class="bi bi-check2 me-1"></i> Apply to Draft</button>
         </div>
       </form>
     </div>
@@ -1433,9 +1407,19 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+const sectionTemplates = <?= json_encode($sectionTemplates, JSON_UNESCAPED_UNICODE) ?>;
+const sectionIcons = <?= json_encode($sectionIcons, JSON_UNESCAPED_UNICODE) ?>;
+
 const statusBadge = document.getElementById('orderSaveBadge');
 const saveBtn = document.getElementById('saveDashboardBtn');
 let hasUnsavedChanges = false;
+let currentEditingRowEl = null;
+
+const pendingState = {
+  additions: [],
+  edits: {},
+  deletions: []
+};
 
 function setBadge(cls, html) {
   statusBadge.className = `badge ${cls} px-3 py-2 rounded-pill`;
@@ -1453,6 +1437,9 @@ function markUnsaved() {
 
 function markSaved() {
   hasUnsavedChanges = false;
+  pendingState.additions = [];
+  pendingState.edits = {};
+  pendingState.deletions = [];
   setBadge('bg-success-subtle text-success border border-success-subtle', '<i class="bi bi-check-circle"></i> Saved');
   if (saveBtn) {
     saveBtn.style.display = 'none';
@@ -1466,6 +1453,21 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+function updateStatsCounters() {
+  const navItems = document.querySelectorAll('#unifiedSidebarNav > .sidebar-nav-item[data-sidebar-instance]');
+  const visibleItems = Array.from(navItems).filter(i => i.dataset.visible === '1');
+  const visStat = document.getElementById('visibleSectionCountStat');
+  if (visStat) visStat.textContent = `${visibleItems.length} / ${navItems.length}`;
+
+  const countTable = (t) => document.querySelectorAll(`.sortable-list[data-table="${t}"] > .sortable-row`).length;
+  const bEl = document.getElementById('statBannersCount');
+  const bcEl = document.getElementById('statBrandsColsCount');
+  const frEl = document.getElementById('statFeatRevCount');
+  if (bEl) bEl.textContent = String(countTable('banners'));
+  if (bcEl) bcEl.textContent = String(countTable('shop_by_brand') + countTable('collection_list'));
+  if (frEl) frEl.textContent = String(countTable('featured_products') + countTable('testimonials'));
 }
 
 function scrollToSection(event, targetId) {
@@ -1482,15 +1484,6 @@ function scrollToSection(event, targetId) {
   targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   targetEl.classList.add('scroll-highlight');
   setTimeout(() => targetEl.classList.remove('scroll-highlight'), 1400);
-}
-
-function updateVisibleCountStat() {
-  const navItems = document.querySelectorAll('#unifiedSidebarNav > .sidebar-nav-item[data-sidebar-instance]');
-  const visibleItems = Array.from(navItems).filter(i => i.dataset.visible === '1');
-  const statEl = document.getElementById('visibleSectionCountStat');
-  if (statEl) {
-    statEl.textContent = `${visibleItems.length} / ${navItems.length}`;
-  }
 }
 
 function toggleSectionVisibility(instanceId) {
@@ -1523,7 +1516,7 @@ function toggleSectionVisibility(instanceId) {
     if (eyeIcon) eyeIcon.className = 'bi bi-eye-slash';
   }
 
-  updateVisibleCountStat();
+  updateStatsCounters();
   markUnsaved();
 }
 
@@ -1533,16 +1526,13 @@ function deleteSectionFromSidebar(instanceId) {
     alert('Kam se kam ek section rehna zaroori hai.');
     return;
   }
-  if (!confirm('Kya aap is section ko delete karna chahte hain? (Save click karne par permanent delete hoga)')) {
-    return;
-  }
 
   const navItem = document.querySelector(`[data-sidebar-instance="${CSS.escape(instanceId)}"]`);
   const card = document.querySelector(`section[data-instance-id="${CSS.escape(instanceId)}"]`);
   if (navItem) navItem.remove();
   if (card) card.remove();
 
-  updateVisibleCountStat();
+  updateStatsCounters();
   markUnsaved();
 }
 
@@ -1562,59 +1552,233 @@ function syncCardsOrderWithSidebar() {
   });
 }
 
-async function saveDashboardLayout() {
-  const sidebarNav = document.getElementById('unifiedSidebarNav');
-  if (!sidebarNav) return;
-
-  const sectionsPayload = Array.from(sidebarNav.querySelectorAll(':scope > .sidebar-nav-item[data-sidebar-instance]'))
-    .map(item => ({
-      instance_id: item.dataset.sidebarInstance,
-      section_key: item.dataset.sectionKey || '',
-      is_visible: item.dataset.visible === '1' ? 1 : 0
-    }));
-
-  const itemOrders = {};
-  document.querySelectorAll('.sortable-list[data-table]').forEach((listEl) => {
-    const tableName = listEl.dataset.table;
-    if (!itemOrders[tableName]) {
-      itemOrders[tableName] = Array.from(listEl.querySelectorAll('.sortable-row')).map(row => row.dataset.id);
-    }
-  });
-
-  setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-arrow-repeat"></i> Saving...');
-
-  const formData = new URLSearchParams();
-  formData.append('ajax_action', 'save_dashboard_layout');
-  formData.append('sections', JSON.stringify(sectionsPayload));
-  formData.append('item_orders', JSON.stringify(itemOrders));
-
-  try {
-    const res = await fetch('index.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: formData.toString()
-    });
-    const data = await res.json();
-    if (data.ok) {
-      markSaved();
-    } else {
-      console.error('Save error:', data.error);
-      setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Save Failed');
-      alert('Save Failed: ' + (data.error || 'Unknown error'));
-    }
-  } catch (err) {
-    console.error('Network/JSON error:', err);
-    setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Save Failed');
-    alert('Save Failed: ' + err.message);
+function renderRowSummaryHtml(table, row) {
+  if (table === 'banners') {
+    return `
+      <div class="fw-semibold row-title">${escapeHtml(row.title)}</div>
+      <small class="text-muted row-sub">${escapeHtml(row.redirect_type)}: ${escapeHtml(row.redirect_value)}</small>
+    `;
   }
+  if (table === 'curated_sections') {
+    return `
+      <div class="fw-semibold row-title">${escapeHtml(row.section_title)} <span class="badge bg-success-subtle text-success ms-1 row-badge">${escapeHtml(row.badge_text || 'Trending')}</span></div>
+      <small class="text-muted row-sub">Handle: <code>${escapeHtml(row.shopify_collection_handle)}</code></small>
+    `;
+  }
+  if (table === 'collection_list') {
+    return `
+      <div class="fw-semibold row-title">${escapeHtml(row.title)}</div>
+      <small class="text-muted row-sub">Handle: ${escapeHtml(row.collection_handle)}</small>
+    `;
+  }
+  if (table === 'multicolumn_items') {
+    return `
+      <div class="fw-semibold row-title">${escapeHtml(row.heading)}</div>
+      <small class="text-muted row-sub">${escapeHtml(row.description)}</small>
+    `;
+  }
+  if (table === 'featured_products') {
+    return `
+      <div class="fw-semibold row-title"><code>${escapeHtml(row.product_handle)}</code> <span class="badge bg-primary-subtle text-primary ms-1 row-badge">${escapeHtml(row.badge_text || 'Featured')}</span></div>
+      <small class="text-muted row-sub">${escapeHtml(row.custom_note)}</small>
+    `;
+  }
+  if (table === 'shop_by_brand') {
+    return `
+      <div class="fw-semibold row-title">${escapeHtml(row.brand_name)}</div>
+      <small class="text-muted row-sub">Query: ${escapeHtml(row.search_query)}</small>
+    `;
+  }
+  if (table === 'testimonials') {
+    return `
+      <div class="fw-semibold row-title">${escapeHtml(row.customer_name)} <small class="text-muted row-loc">• ${escapeHtml(row.location)}</small> <span class="text-warning ms-1 row-rating">★ ${escapeHtml(row.rating || 5)}/5</span></div>
+      <small class="text-muted row-sub">"${escapeHtml(row.review_text)}"</small>
+    `;
+  }
+  return `
+    <div class="fw-semibold row-title">${escapeHtml(row.title)} <span class="meta-chip ms-1 row-badge">${escapeHtml(row.icon_name || 'verified')}</span></div>
+    <small class="text-muted row-sub">${escapeHtml(row.subtitle)}</small>
+  `;
+}
+
+function buildRowElement(table, row) {
+  const div = document.createElement('div');
+  div.className = 'sortable-row filterable-item';
+  div.dataset.id = String(row.id);
+
+  const hasThumb = (table === 'banners' || table === 'collection_list' || table === 'multicolumn_items' || table === 'shop_by_brand');
+  const imgSrc = row.image_url || row.logo_url || '';
+
+  div.innerHTML = `
+    <div class="d-flex align-items-center gap-3">
+      <span class="drag-handle" title="Drag row"><i class="bi bi-grip-vertical"></i></span>
+      ${hasThumb ? `<img class="thumb-img" src="${escapeHtml(imgSrc)}" alt="" onerror="this.style.display='none'">` : ''}
+      <div class="row-summary">${renderRowSummaryHtml(table, row)}</div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn-edit-soft" data-table="${escapeHtml(table)}" data-id="${escapeHtml(row.id)}" data-row='${escapeHtml(JSON.stringify(row))}' onclick="openEditModal(this)">
+        <i class="bi bi-pencil-square"></i> Edit
+      </button>
+      <button type="button" class="btn-delete-soft" onclick="stageDeleteRow(this, '${escapeHtml(table)}', '${escapeHtml(row.id)}')">
+        <i class="bi bi-trash3"></i> Delete
+      </button>
+    </div>
+  `;
+
+  const handle = div.querySelector('.drag-handle');
+  const listEl = div.closest('.sortable-list');
+  if (handle && listEl && typeof Sortable !== 'undefined') {
+    // Sortable already observes children dynamically
+  }
+  return div;
+}
+
+function stageDeleteRow(btn, table, id) {
+  const rowEl = btn.closest('.sortable-row');
+  if (!rowEl) return;
+
+  if (String(id).startsWith('tmp_')) {
+    pendingState.additions = pendingState.additions.filter(a => a.temp_id !== id);
+  } else {
+    pendingState.deletions.push({ table, id });
+  }
+  delete pendingState.edits[`${table}:${id}`];
+
+  rowEl.remove();
+  updateStatsCounters();
+  markUnsaved();
+}
+
+document.querySelectorAll('.draft-add-form').forEach((form) => {
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const table = form.dataset.table;
+    const fd = new FormData(form);
+    const dataObj = {};
+    fd.forEach((v, k) => { dataObj[k] = String(v).trim(); });
+
+    const tempId = 'tmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const rowRecord = { ...dataObj, id: tempId };
+
+    pendingState.additions.push({
+      table,
+      temp_id: tempId,
+      data: dataObj
+    });
+
+    const cardBody = form.closest('.card-body');
+    const listEl = cardBody ? cardBody.querySelector(`.sortable-list[data-table="${CSS.escape(table)}"]`) : null;
+    if (listEl) {
+      listEl.appendChild(buildRowElement(table, rowRecord));
+    }
+
+    form.reset();
+    updateStatsCounters();
+    markUnsaved();
+  });
+});
+
+const draftAddSectionForm = document.getElementById('draftAddSectionForm');
+if (draftAddSectionForm) {
+  draftAddSectionForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(draftAddSectionForm);
+    const sKey = String(fd.get('section_key') || '');
+    const customLbl = String(fd.get('section_label') || '').trim();
+    if (!sectionTemplates[sKey]) return;
+
+    const sLabel = customLbl !== '' ? customLbl : sectionTemplates[sKey];
+    const sInst = 'sec_' + sKey + '_' + Date.now().toString(36);
+    const sDomId = 'sec-block-' + sInst;
+    const sIcon = sectionIcons[sKey] || 'bi-layers';
+
+    const sidebarNav = document.getElementById('unifiedSidebarNav');
+    if (sidebarNav) {
+      const navDiv = document.createElement('div');
+      navDiv.className = 'sidebar-nav-item';
+      navDiv.dataset.sidebarInstance = sInst;
+      navDiv.dataset.sectionKey = sKey;
+      navDiv.dataset.sectionLabel = sLabel;
+      navDiv.dataset.visible = '1';
+      navDiv.dataset.isNew = '1';
+      navDiv.innerHTML = `
+        <span class="sidebar-drag" title="Drag up/down"><i class="bi bi-grip-vertical"></i></span>
+        <a class="sidebar-nav-link" href="#${escapeHtml(sDomId)}" onclick="scrollToSection(event, '${escapeHtml(sDomId)}')">
+          <i class="bi ${escapeHtml(sIcon)}"></i>
+          <span title="${escapeHtml(sLabel)}">${escapeHtml(sLabel)}</span>
+        </a>
+        <div class="sidebar-actions">
+          <button type="button" class="sidebar-icon-btn" title="Hide Section" onclick="toggleSectionVisibility('${escapeHtml(sInst)}')">
+            <i class="bi bi-eye"></i>
+          </button>
+          <button type="button" class="sidebar-icon-btn btn-sec-del" title="Delete Section" onclick="deleteSectionFromSidebar('${escapeHtml(sInst)}')">
+            <i class="bi bi-trash3"></i>
+          </button>
+        </div>
+      `;
+      sidebarNav.appendChild(navDiv);
+    }
+
+    const templateCard = document.querySelector(`#pageSectionsContainer > section[data-section-key="${CSS.escape(sKey)}"]`);
+    const sectionsContainer = document.getElementById('pageSectionsContainer');
+    if (templateCard && sectionsContainer) {
+      const clone = templateCard.cloneNode(true);
+      clone.id = sDomId;
+      clone.dataset.instanceId = sInst;
+      clone.dataset.sectionKey = sKey;
+      clone.classList.remove('section-hidden');
+
+      const headerTitle = clone.querySelector('.dash-card-header .fw-bold');
+      if (headerTitle) headerTitle.textContent = sLabel;
+
+      const cloneList = clone.querySelector('.sortable-list[data-table]');
+      if (cloneList && typeof Sortable !== 'undefined') {
+        new Sortable(cloneList, {
+          handle: '.drag-handle',
+          animation: 160,
+          ghostClass: 'bg-light',
+          onEnd: () => markUnsaved()
+        });
+      }
+
+      clone.querySelectorAll('.draft-add-form').forEach((f) => {
+        f.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const tbl = f.dataset.table;
+          const fData = new FormData(f);
+          const dObj = {};
+          fData.forEach((v, k) => { dObj[k] = String(v).trim(); });
+          const tId = 'tmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+          pendingState.additions.push({ table: tbl, temp_id: tId, data: dObj });
+          const targetList = clone.querySelector(`.sortable-list[data-table="${CSS.escape(tbl)}"]`);
+          if (targetList) targetList.appendChild(buildRowElement(tbl, { ...dObj, id: tId }));
+          f.reset();
+          updateStatsCounters();
+          markUnsaved();
+        });
+      });
+
+      sectionsContainer.appendChild(clone);
+    }
+
+    const modalEl = document.getElementById('addSectionModal');
+    const modalInstance = bootstrap.Modal.getInstance(modalEl);
+    if (modalInstance) modalInstance.hide();
+    draftAddSectionForm.reset();
+
+    updateStatsCounters();
+    markUnsaved();
+  });
 }
 
 function openEditModal(btn) {
   const table = btn.dataset.table;
+  const id = btn.dataset.id;
+  currentEditingRowEl = btn.closest('.sortable-row');
   const row = JSON.parse(btn.dataset.row || '{}');
 
   document.getElementById('editTableInput').value = table;
-  document.getElementById('editIdInput').value = row.id || '';
+  document.getElementById('editIdInput').value = id || row.id || '';
 
   const fieldsEl = document.getElementById('editModalFields');
   const titleEl = document.getElementById('editModalTitle');
@@ -1690,6 +1854,118 @@ function openEditModal(btn) {
   fieldsEl.innerHTML = html;
   const modal = new bootstrap.Modal(document.getElementById('editItemModal'));
   modal.show();
+}
+
+const draftEditItemForm = document.getElementById('draftEditItemForm');
+if (draftEditItemForm) {
+  draftEditItemForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const table = document.getElementById('editTableInput').value;
+    const id = document.getElementById('editIdInput').value;
+    const fd = new FormData(draftEditItemForm);
+    const updatedFields = {};
+    fd.forEach((v, k) => {
+      if (k !== 'table' && k !== 'id') updatedFields[k] = String(v).trim();
+    });
+
+    if (String(id).startsWith('tmp_')) {
+      const foundAdd = pendingState.additions.find(a => a.temp_id === id);
+      if (foundAdd) {
+        foundAdd.data = { ...foundAdd.data, ...updatedFields };
+      }
+    } else {
+      pendingState.edits[`${table}:${id}`] = {
+        table,
+        id,
+        data: updatedFields
+      };
+    }
+
+    if (currentEditingRowEl) {
+      const editBtn = currentEditingRowEl.querySelector('.btn-edit-soft');
+      const prevData = editBtn ? JSON.parse(editBtn.dataset.row || '{}') : {};
+      const merged = { ...prevData, ...updatedFields, id };
+      if (editBtn) editBtn.dataset.row = JSON.stringify(merged);
+
+      const summaryEl = currentEditingRowEl.querySelector('.row-summary');
+      if (summaryEl) summaryEl.innerHTML = renderRowSummaryHtml(table, merged);
+
+      const thumbEl = currentEditingRowEl.querySelector('.thumb-img');
+      const nextImg = merged.image_url || merged.logo_url || '';
+      if (thumbEl && nextImg) {
+        thumbEl.src = nextImg;
+        thumbEl.style.display = '';
+      }
+    }
+
+    const modalEl = document.getElementById('editItemModal');
+    const modalInstance = bootstrap.Modal.getInstance(modalEl);
+    if (modalInstance) modalInstance.hide();
+
+    markUnsaved();
+  });
+}
+
+async function commitAllChanges() {
+  const sidebarNav = document.getElementById('unifiedSidebarNav');
+  if (!sidebarNav) return;
+
+  const sectionsPayload = Array.from(sidebarNav.querySelectorAll(':scope > .sidebar-nav-item[data-sidebar-instance]'))
+    .map(item => ({
+      instance_id: item.dataset.sidebarInstance,
+      section_key: item.dataset.sectionKey || '',
+      section_label: item.dataset.sectionLabel || '',
+      is_visible: item.dataset.visible === '1' ? 1 : 0,
+      is_new: item.dataset.isNew === '1' ? 1 : 0
+    }));
+
+  const itemOrders = {};
+  document.querySelectorAll('.sortable-list[data-table]').forEach((listEl) => {
+    const tableName = listEl.dataset.table;
+    if (!itemOrders[tableName]) {
+      itemOrders[tableName] = Array.from(listEl.querySelectorAll('.sortable-row')).map(row => row.dataset.id);
+    }
+  });
+
+  setBadge('bg-warning-subtle text-warning border border-warning-subtle', '<i class="bi bi-arrow-repeat"></i> Saving...');
+
+  const formData = new URLSearchParams();
+  formData.append('ajax_action', 'commit_all_changes');
+  formData.append('sections', JSON.stringify(sectionsPayload));
+  formData.append('item_orders', JSON.stringify(itemOrders));
+  formData.append('additions', JSON.stringify(pendingState.additions));
+  formData.append('edits', JSON.stringify(Object.values(pendingState.edits)));
+  formData.append('deletions', JSON.stringify(pendingState.deletions));
+
+  try {
+    const res = await fetch('index.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formData.toString()
+    });
+    const data = await res.json();
+    if (data.ok) {
+      if (data.temp_id_map) {
+        Object.entries(data.temp_id_map).forEach(([tmpId, realId]) => {
+          document.querySelectorAll(`.sortable-row[data-id="${CSS.escape(tmpId)}"]`).forEach((el) => {
+            el.dataset.id = String(realId);
+            const eb = el.querySelector('.btn-edit-soft');
+            if (eb) eb.dataset.id = String(realId);
+          });
+        });
+      }
+      document.querySelectorAll('#unifiedSidebarNav > .sidebar-nav-item[data-is-new="1"]').forEach((el) => {
+        delete el.dataset.isNew;
+      });
+      markSaved();
+    } else {
+      setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Save Failed');
+      alert('Save Failed: ' + (data.error || 'Unknown error'));
+    }
+  } catch (err) {
+    setBadge('bg-danger-subtle text-danger border border-danger-subtle', '<i class="bi bi-exclamation-triangle"></i> Save Failed');
+    alert('Save Failed: ' + err.message);
+  }
 }
 
 const quickFilter = document.getElementById('quickFilterInput');
