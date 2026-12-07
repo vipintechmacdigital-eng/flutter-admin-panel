@@ -51,6 +51,17 @@ $sectionTemplates = [
     'usp_items' => '6. USP Section',
 ];
 
+$sectionIcons = [
+    'banners' => 'bi-images',
+    'curated_sections' => 'bi-stars',
+    'collection_list' => 'bi-grid',
+    'multicolumn_items' => 'bi-columns-gap',
+    'featured_products' => 'bi-box-seam',
+    'shop_by_brand' => 'bi-award',
+    'testimonials' => 'bi-chat-quote',
+    'usp_items' => 'bi-shield-check',
+];
+
 $defaultSections = [
     ['instance_id' => 'sec_banners_1', 'section_key' => 'banners', 'section_label' => 'Home Screen Banners', 'is_visible' => 1, 'sort_order' => 1],
     ['instance_id' => 'sec_curated_1', 'section_key' => 'curated_sections', 'section_label' => 'Curated Shopify Collections', 'is_visible' => 1, 'sort_order' => 2],
@@ -150,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $maxOrd = (int)$pdo->query("SELECT COALESCE(MAX(sort_order), 0) FROM page_sections")->fetchColumn();
                 $ins = $pdo->prepare("INSERT INTO page_sections (instance_id, section_key, section_label, is_visible, sort_order) VALUES (?, ?, ?, 1, ?)");
                 $ins->execute([$newInstanceId, $chosenKey, $label, $maxOrd + 1]);
-                $toast = 'New "' . $label . '" section added to page!';
+                $toast = 'New "' . $label . '" section added to dashboard & sidebar!';
             } catch (Throwable $e) {
                 $toast = 'Could not add section block: ' . $e->getMessage();
                 $toastType = 'danger';
@@ -546,6 +557,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     --accent-soft: rgba(36, 107, 83, 0.10);
     --border: #e2e8f0;
   }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     background: var(--bg-app);
     color: var(--text-main);
@@ -560,33 +574,74 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     background: var(--bg-card);
     border-right: 1px solid var(--border);
   }
-  .sidebar .nav-link {
-    color: #334155;
-    border-radius: 10px;
-    padding: 9px 12px;
-    font-size: 0.88rem;
-    font-weight: 500;
+  .sidebar-nav-item {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: space-between;
+    border-radius: 10px;
+    padding: 4px 6px 4px 10px;
     margin-bottom: 3px;
     transition: all 0.14s ease;
   }
-  .sidebar .nav-link i {
-    color: #64748b;
-    font-size: 1rem;
-  }
-  .sidebar .nav-link:hover {
+  .sidebar-nav-item:hover,
+  .sidebar-nav-item.is-active {
     background: var(--accent-soft);
+  }
+  .sidebar-nav-item.is-hidden-nav {
+    opacity: 0.55;
+  }
+  .sidebar-nav-link {
+    color: #334155;
+    text-decoration: none;
+    font-size: 0.86rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: 1;
+    min-width: 0;
+    padding: 5px 4px;
+  }
+  .sidebar-nav-link i {
+    color: #64748b;
+    font-size: 0.96rem;
+    flex-shrink: 0;
+  }
+  .sidebar-nav-link span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sidebar-nav-item:hover .sidebar-nav-link,
+  .sidebar-nav-item.is-active .sidebar-nav-link,
+  .sidebar-nav-item:hover .sidebar-nav-link i,
+  .sidebar-nav-item.is-active .sidebar-nav-link i {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .sidebar-eye-btn {
+    background: transparent;
+    border: none;
+    color: #475569;
+    padding: 4px 7px;
+    border-radius: 7px;
+    font-size: 0.92rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: 0.14s ease;
+    flex-shrink: 0;
+  }
+  .sidebar-eye-btn:hover {
+    background: rgba(36, 107, 83, 0.14);
     color: var(--accent);
   }
-  .sidebar .nav-link:hover i {
-    color: var(--accent);
+  .sidebar-eye-btn.is-closed {
+    color: #dc2626;
   }
   .brand-logo-wrap {
     padding: 10px 8px 16px;
     border-bottom: 1px solid var(--border);
-    margin-bottom: 16px;
+    margin-bottom: 14px;
   }
   .brand-logo-img {
     max-height: 44px;
@@ -596,7 +651,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     display: block;
   }
   .topbar {
-    background: rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.92);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border);
     border-radius: 16px;
@@ -610,11 +665,16 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     margin-bottom: 22px;
     overflow: hidden;
-    transition: opacity 0.18s ease, border-color 0.18s ease;
+    scroll-margin-top: 20px;
+    transition: opacity 0.18s ease, border-color 0.18s ease, box-shadow 0.25s ease;
   }
   .dash-card.section-hidden {
     opacity: 0.55;
     border-style: dashed;
+  }
+  .dash-card.scroll-highlight {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(36, 107, 83, 0.18);
   }
   .dash-card-header {
     padding: 16px 22px;
@@ -807,25 +867,52 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
       </div>
 
-      <div class="text-uppercase text-muted fw-bold px-2 mb-2" style="font-size:11px;letter-spacing:.7px;">Storefront</div>
-      <nav class="nav flex-column mb-3">
-        <a class="nav-link" href="#sec-config"><i class="bi bi-sliders"></i> App Config & Popup</a>
-        <a class="nav-link" href="#sec-page-dropdown"><i class="bi bi-ui-checks-grid"></i> Collection & Product</a>
-        <a class="nav-link" href="#sec-banners"><i class="bi bi-images"></i> Hero Banners</a>
-        <a class="nav-link" href="#sec-curated_sections"><i class="bi bi-stars"></i> Curated Collections</a>
+      <div class="d-flex align-items-center justify-content-between px-2 mb-2">
+        <span class="text-uppercase text-muted fw-bold" style="font-size:11px;letter-spacing:.7px;">Dashboard</span>
+        <span class="badge bg-light text-muted border" style="font-size:10px;">Sections & Eye</span>
+      </div>
+
+      <nav class="nav flex-column mb-3" id="unifiedSidebarNav">
+        <div class="sidebar-nav-item">
+          <a class="sidebar-nav-link" href="#sec-config" onclick="scrollToSection(event, 'sec-config')">
+            <i class="bi bi-sliders"></i>
+            <span>App Config & Popup</span>
+          </a>
+        </div>
+        <div class="sidebar-nav-item">
+          <a class="sidebar-nav-link" href="#sec-page-dropdown" onclick="scrollToSection(event, 'sec-page-dropdown')">
+            <i class="bi bi-ui-checks-grid"></i>
+            <span>Collection & Product</span>
+          </a>
+        </div>
+
+        <?php foreach ($orderedSections as $secMeta): ?>
+          <?php
+            $sKey = $secMeta['section_key'];
+            $sInst = $secMeta['instance_id'];
+            $sLabel = $secMeta['section_label'] ?: ($sectionTemplates[$sKey] ?? $sKey);
+            $sVis = !empty($secMeta['is_visible']);
+            $sDomId = 'sec-block-' . $sInst;
+            $sIcon = $sectionIcons[$sKey] ?? 'bi-layers';
+          ?>
+          <div class="sidebar-nav-item <?= $sVis ? '' : 'is-hidden-nav' ?>" data-sidebar-instance="<?= htmlspecialchars($sInst) ?>">
+            <a class="sidebar-nav-link" href="#<?= htmlspecialchars($sDomId) ?>" onclick="scrollToSection(event, '<?= htmlspecialchars($sDomId) ?>')">
+              <i class="bi <?= htmlspecialchars($sIcon) ?>"></i>
+              <span title="<?= htmlspecialchars($sLabel) ?>"><?= htmlspecialchars($sLabel) ?></span>
+            </a>
+            <button
+              type="button"
+              class="sidebar-eye-btn <?= $sVis ? '' : 'is-closed' ?>"
+              title="<?= $sVis ? 'Visible in App (Click to Hide)' : 'Hidden in App (Click to Show)' ?>"
+              onclick="toggleSectionVisibility('<?= htmlspecialchars($sInst) ?>')"
+            >
+              <i class="bi <?= $sVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
+            </button>
+          </div>
+        <?php endforeach; ?>
       </nav>
 
-      <div class="text-uppercase text-muted fw-bold px-2 mb-2" style="font-size:11px;letter-spacing:.7px;">Page Sections</div>
-      <nav class="nav flex-column mb-4">
-        <a class="nav-link" href="#sec-collection_list"><i class="bi bi-grid"></i> 1. Collection List</a>
-        <a class="nav-link" href="#sec-multicolumn_items"><i class="bi bi-columns-gap"></i> 2. Multicolumn</a>
-        <a class="nav-link" href="#sec-featured_products"><i class="bi bi-box-seam"></i> 3. Featured Product</a>
-        <a class="nav-link" href="#sec-shop_by_brand"><i class="bi bi-award"></i> 4. Shop by Brand</a>
-        <a class="nav-link" href="#sec-testimonials"><i class="bi bi-chat-quote"></i> 5. Testimonial</a>
-        <a class="nav-link" href="#sec-usp_items"><i class="bi bi-shield-check"></i> 6. USP Section</a>
-      </nav>
-
-      <div class="border-top pt-3 px-2 d-grid gap-2">
+      <div class="border-top pt-3 px-1 d-grid gap-2">
         <button type="button" class="btn btn-sm btn-shopify" data-bs-toggle="modal" data-bs-target="#addSectionModal">
           <i class="bi bi-plus-circle"></i> Add Section
         </button>
@@ -842,7 +929,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
       <div class="topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
           <h4 class="fw-bold mb-1">Storefront & Page Sections Studio</h4>
-          <div class="text-muted small">Use <strong>+ Add Section</strong> for repeated blocks, eye icon to hide/show, and drag handles to reorder.</div>
+          <div class="text-muted small">Click any item in the left Dashboard menu to jump to that section, toggle the eye icon to hide/show in app, or use <strong>+ Add Section</strong>.</div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <button type="button" class="btn btn-sm btn-shopify" data-bs-toggle="modal" data-bs-target="#addSectionModal">
@@ -871,8 +958,8 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
         <div class="col-6 col-md-3">
           <div class="stat-pill">
-            <div class="text-muted small fw-medium">Active Sections</div>
-            <div class="fs-4 fw-bold mt-1"><?= count(array_filter($orderedSections, fn($s) => !empty($s['is_visible']))) ?> / <?= count($orderedSections) ?></div>
+            <div class="text-muted small fw-medium">Visible Sections</div>
+            <div class="fs-4 fw-bold mt-1" id="visibleSectionCountStat"><?= count(array_filter($orderedSections, fn($s) => !empty($s['is_visible']))) ?> / <?= count($orderedSections) ?></div>
           </div>
         </div>
         <div class="col-6 col-md-3">
@@ -1016,38 +1103,43 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
 
       <!-- DRAGGABLE PAGE SECTIONS CONTAINER -->
       <div id="pageSectionsContainer">
-        <?php foreach ($orderedSections as $secIdx => $secMeta): ?>
+        <?php foreach ($orderedSections as $secMeta): ?>
           <?php
             $secKey = $secMeta['section_key'];
             $instId = $secMeta['instance_id'];
             $secLabel = $secMeta['section_label'] ?: ($sectionTemplates[$secKey] ?? $secKey);
             $isVis = !empty($secMeta['is_visible']);
-            $domId = ($secIdx === 0 || !str_contains($instId, '_')) ? ('sec-' . $secKey) : ('sec-' . $instId);
+            $domId = 'sec-block-' . $instId;
+            $secIcon = $sectionIcons[$secKey] ?? 'bi-layers';
           ?>
 
-          <?php if ($secKey === 'banners'): ?>
-            <section id="<?= htmlspecialchars($domId) ?>" data-instance-id="<?= htmlspecialchars($instId) ?>" data-section-key="banners" class="dash-card <?= $isVis ? '' : 'section-hidden' ?>">
-              <div class="dash-card-header">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <span class="section-title-badge"><i class="bi bi-images"></i></span>
+          <section id="<?= htmlspecialchars($domId) ?>" data-instance-id="<?= htmlspecialchars($instId) ?>" data-section-key="<?= htmlspecialchars($secKey) ?>" class="dash-card <?= $isVis ? '' : 'section-hidden' ?>">
+            <div class="dash-card-header">
+              <div class="d-flex align-items-center gap-2">
+                <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
+                <span class="section-title-badge"><i class="bi <?= htmlspecialchars($secIcon) ?>"></i></span>
+                <div>
                   <div class="fw-bold"><?= htmlspecialchars($secLabel) ?></div>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
-                  <button type="button" class="btn-eye-toggle <?= $isVis ? '' : 'is-closed' ?>" title="Toggle visibility in app" onclick="toggleSectionVisibility(this, '<?= htmlspecialchars($instId) ?>')">
-                    <i class="bi <?= $isVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
-                  </button>
-                  <?php if (count($orderedSections) > 1): ?>
-                    <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
-                      <input type="hidden" name="action" value="delete_section_block">
-                      <input type="hidden" name="instance_id" value="<?= htmlspecialchars($instId) ?>">
-                      <button type="submit" class="btn-delete-soft" title="Remove section block"><i class="bi bi-x-lg"></i></button>
-                    </form>
-                  <?php endif; ?>
+                  <small class="text-muted">Type: <code><?= htmlspecialchars($secKey) ?></code></small>
                 </div>
               </div>
-              <div class="card-body p-4">
+              <div class="d-flex align-items-center gap-2">
+                <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
+                <button type="button" class="btn-eye-toggle <?= $isVis ? '' : 'is-closed' ?>" data-card-eye="<?= htmlspecialchars($instId) ?>" title="Toggle visibility in app" onclick="toggleSectionVisibility('<?= htmlspecialchars($instId) ?>')">
+                  <i class="bi <?= $isVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
+                </button>
+                <?php if (count($orderedSections) > 1): ?>
+                  <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
+                    <input type="hidden" name="action" value="delete_section_block">
+                    <input type="hidden" name="instance_id" value="<?= htmlspecialchars($instId) ?>">
+                    <button type="submit" class="btn-delete-soft" title="Remove section block"><i class="bi bi-x-lg"></i></button>
+                  </form>
+                <?php endif; ?>
+              </div>
+            </div>
+
+            <div class="card-body p-4">
+              <?php if ($secKey === 'banners'): ?>
                 <form method="POST" class="row g-2 mb-4">
                   <input type="hidden" name="action" value="add_banner">
                   <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="Banner Title" required></div>
@@ -1088,33 +1180,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     </div>
                   <?php endforeach; ?>
                 </div>
-              </div>
-            </section>
-          <?php endif; ?>
+              <?php endif; ?>
 
-          <?php if ($secKey === 'curated_sections'): ?>
-            <section id="<?= htmlspecialchars($domId) ?>" data-instance-id="<?= htmlspecialchars($instId) ?>" data-section-key="curated_sections" class="dash-card <?= $isVis ? '' : 'section-hidden' ?>">
-              <div class="dash-card-header">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <span class="section-title-badge"><i class="bi bi-stars"></i></span>
-                  <div class="fw-bold"><?= htmlspecialchars($secLabel) ?></div>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
-                  <button type="button" class="btn-eye-toggle <?= $isVis ? '' : 'is-closed' ?>" title="Toggle visibility in app" onclick="toggleSectionVisibility(this, '<?= htmlspecialchars($instId) ?>')">
-                    <i class="bi <?= $isVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
-                  </button>
-                  <?php if (count($orderedSections) > 1): ?>
-                    <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
-                      <input type="hidden" name="action" value="delete_section_block">
-                      <input type="hidden" name="instance_id" value="<?= htmlspecialchars($instId) ?>">
-                      <button type="submit" class="btn-delete-soft" title="Remove section block"><i class="bi bi-x-lg"></i></button>
-                    </form>
-                  <?php endif; ?>
-                </div>
-              </div>
-              <div class="card-body p-4">
+              <?php if ($secKey === 'curated_sections'): ?>
                 <form method="POST" class="row g-2 mb-4">
                   <input type="hidden" name="action" value="add_curated">
                   <div class="col-md-4"><input type="text" name="section_title" class="form-control" placeholder="Section Title (e.g. Summer Deals)" required></div>
@@ -1147,33 +1215,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     </div>
                   <?php endforeach; ?>
                 </div>
-              </div>
-            </section>
-          <?php endif; ?>
+              <?php endif; ?>
 
-          <?php if ($secKey === 'collection_list'): ?>
-            <section id="<?= htmlspecialchars($domId) ?>" data-instance-id="<?= htmlspecialchars($instId) ?>" data-section-key="collection_list" class="dash-card <?= $isVis ? '' : 'section-hidden' ?>">
-              <div class="dash-card-header">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <span class="section-title-badge"><i class="bi bi-grid"></i></span>
-                  <div class="fw-bold"><?= htmlspecialchars($secLabel) ?></div>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
-                  <button type="button" class="btn-eye-toggle <?= $isVis ? '' : 'is-closed' ?>" title="Toggle visibility in app" onclick="toggleSectionVisibility(this, '<?= htmlspecialchars($instId) ?>')">
-                    <i class="bi <?= $isVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
-                  </button>
-                  <?php if (count($orderedSections) > 1): ?>
-                    <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
-                      <input type="hidden" name="action" value="delete_section_block">
-                      <input type="hidden" name="instance_id" value="<?= htmlspecialchars($instId) ?>">
-                      <button type="submit" class="btn-delete-soft" title="Remove section block"><i class="bi bi-x-lg"></i></button>
-                    </form>
-                  <?php endif; ?>
-                </div>
-              </div>
-              <div class="card-body p-4">
+              <?php if ($secKey === 'collection_list'): ?>
                 <form method="POST" class="row g-2 mb-4">
                   <input type="hidden" name="action" value="add_collection_item">
                   <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="Collection Title" required></div>
@@ -1207,33 +1251,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     </div>
                   <?php endforeach; ?>
                 </div>
-              </div>
-            </section>
-          <?php endif; ?>
+              <?php endif; ?>
 
-          <?php if ($secKey === 'multicolumn_items'): ?>
-            <section id="<?= htmlspecialchars($domId) ?>" data-instance-id="<?= htmlspecialchars($instId) ?>" data-section-key="multicolumn_items" class="dash-card <?= $isVis ? '' : 'section-hidden' ?>">
-              <div class="dash-card-header">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <span class="section-title-badge"><i class="bi bi-columns-gap"></i></span>
-                  <div class="fw-bold"><?= htmlspecialchars($secLabel) ?></div>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
-                  <button type="button" class="btn-eye-toggle <?= $isVis ? '' : 'is-closed' ?>" title="Toggle visibility in app" onclick="toggleSectionVisibility(this, '<?= htmlspecialchars($instId) ?>')">
-                    <i class="bi <?= $isVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
-                  </button>
-                  <?php if (count($orderedSections) > 1): ?>
-                    <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
-                      <input type="hidden" name="action" value="delete_section_block">
-                      <input type="hidden" name="instance_id" value="<?= htmlspecialchars($instId) ?>">
-                      <button type="submit" class="btn-delete-soft" title="Remove section block"><i class="bi bi-x-lg"></i></button>
-                    </form>
-                  <?php endif; ?>
-                </div>
-              </div>
-              <div class="card-body p-4">
+              <?php if ($secKey === 'multicolumn_items'): ?>
                 <form method="POST" class="row g-2 mb-4">
                   <input type="hidden" name="action" value="add_multicolumn">
                   <div class="col-md-3"><input type="text" name="heading" class="form-control" placeholder="Column Heading" required></div>
@@ -1268,33 +1288,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     </div>
                   <?php endforeach; ?>
                 </div>
-              </div>
-            </section>
-          <?php endif; ?>
+              <?php endif; ?>
 
-          <?php if ($secKey === 'featured_products'): ?>
-            <section id="<?= htmlspecialchars($domId) ?>" data-instance-id="<?= htmlspecialchars($instId) ?>" data-section-key="featured_products" class="dash-card <?= $isVis ? '' : 'section-hidden' ?>">
-              <div class="dash-card-header">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <span class="section-title-badge"><i class="bi bi-box-seam"></i></span>
-                  <div class="fw-bold"><?= htmlspecialchars($secLabel) ?></div>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
-                  <button type="button" class="btn-eye-toggle <?= $isVis ? '' : 'is-closed' ?>" title="Toggle visibility in app" onclick="toggleSectionVisibility(this, '<?= htmlspecialchars($instId) ?>')">
-                    <i class="bi <?= $isVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
-                  </button>
-                  <?php if (count($orderedSections) > 1): ?>
-                    <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
-                      <input type="hidden" name="action" value="delete_section_block">
-                      <input type="hidden" name="instance_id" value="<?= htmlspecialchars($instId) ?>">
-                      <button type="submit" class="btn-delete-soft" title="Remove section block"><i class="bi bi-x-lg"></i></button>
-                    </form>
-                  <?php endif; ?>
-                </div>
-              </div>
-              <div class="card-body p-4">
+              <?php if ($secKey === 'featured_products'): ?>
                 <form method="POST" class="row g-2 mb-4">
                   <input type="hidden" name="action" value="add_featured_product">
                   <div class="col-md-4"><input type="text" name="product_handle" class="form-control" placeholder="Shopify Product Handle" required></div>
@@ -1327,33 +1323,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     </div>
                   <?php endforeach; ?>
                 </div>
-              </div>
-            </section>
-          <?php endif; ?>
+              <?php endif; ?>
 
-          <?php if ($secKey === 'shop_by_brand'): ?>
-            <section id="<?= htmlspecialchars($domId) ?>" data-instance-id="<?= htmlspecialchars($instId) ?>" data-section-key="shop_by_brand" class="dash-card <?= $isVis ? '' : 'section-hidden' ?>">
-              <div class="dash-card-header">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <span class="section-title-badge"><i class="bi bi-award"></i></span>
-                  <div class="fw-bold"><?= htmlspecialchars($secLabel) ?></div>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
-                  <button type="button" class="btn-eye-toggle <?= $isVis ? '' : 'is-closed' ?>" title="Toggle visibility in app" onclick="toggleSectionVisibility(this, '<?= htmlspecialchars($instId) ?>')">
-                    <i class="bi <?= $isVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
-                  </button>
-                  <?php if (count($orderedSections) > 1): ?>
-                    <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
-                      <input type="hidden" name="action" value="delete_section_block">
-                      <input type="hidden" name="instance_id" value="<?= htmlspecialchars($instId) ?>">
-                      <button type="submit" class="btn-delete-soft" title="Remove section block"><i class="bi bi-x-lg"></i></button>
-                    </form>
-                  <?php endif; ?>
-                </div>
-              </div>
-              <div class="card-body p-4">
+              <?php if ($secKey === 'shop_by_brand'): ?>
                 <form method="POST" class="row g-2 mb-4">
                   <input type="hidden" name="action" value="add_brand">
                   <div class="col-md-3"><input type="text" name="brand_name" class="form-control" placeholder="Brand Name (e.g. BOSCH)" required></div>
@@ -1387,33 +1359,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     </div>
                   <?php endforeach; ?>
                 </div>
-              </div>
-            </section>
-          <?php endif; ?>
+              <?php endif; ?>
 
-          <?php if ($secKey === 'testimonials'): ?>
-            <section id="<?= htmlspecialchars($domId) ?>" data-instance-id="<?= htmlspecialchars($instId) ?>" data-section-key="testimonials" class="dash-card <?= $isVis ? '' : 'section-hidden' ?>">
-              <div class="dash-card-header">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <span class="section-title-badge"><i class="bi bi-chat-quote"></i></span>
-                  <div class="fw-bold"><?= htmlspecialchars($secLabel) ?></div>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
-                  <button type="button" class="btn-eye-toggle <?= $isVis ? '' : 'is-closed' ?>" title="Toggle visibility in app" onclick="toggleSectionVisibility(this, '<?= htmlspecialchars($instId) ?>')">
-                    <i class="bi <?= $isVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
-                  </button>
-                  <?php if (count($orderedSections) > 1): ?>
-                    <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
-                      <input type="hidden" name="action" value="delete_section_block">
-                      <input type="hidden" name="instance_id" value="<?= htmlspecialchars($instId) ?>">
-                      <button type="submit" class="btn-delete-soft" title="Remove section block"><i class="bi bi-x-lg"></i></button>
-                    </form>
-                  <?php endif; ?>
-                </div>
-              </div>
-              <div class="card-body p-4">
+              <?php if ($secKey === 'testimonials'): ?>
                 <form method="POST" class="row g-2 mb-4">
                   <input type="hidden" name="action" value="add_testimonial">
                   <div class="col-md-2"><input type="text" name="customer_name" class="form-control" placeholder="Customer Name" required></div>
@@ -1447,33 +1395,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     </div>
                   <?php endforeach; ?>
                 </div>
-              </div>
-            </section>
-          <?php endif; ?>
+              <?php endif; ?>
 
-          <?php if ($secKey === 'usp_items'): ?>
-            <section id="<?= htmlspecialchars($domId) ?>" data-instance-id="<?= htmlspecialchars($instId) ?>" data-section-key="usp_items" class="dash-card <?= $isVis ? '' : 'section-hidden' ?>">
-              <div class="dash-card-header">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="drag-handle section-drag-handle" title="Drag section up/down"><i class="bi bi-arrows-move"></i></span>
-                  <span class="section-title-badge"><i class="bi bi-shield-check"></i></span>
-                  <div class="fw-bold"><?= htmlspecialchars($secLabel) ?></div>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <span class="meta-chip vis-status-label"><?= $isVis ? 'Visible in App' : 'Hidden in App' ?></span>
-                  <button type="button" class="btn-eye-toggle <?= $isVis ? '' : 'is-closed' ?>" title="Toggle visibility in app" onclick="toggleSectionVisibility(this, '<?= htmlspecialchars($instId) ?>')">
-                    <i class="bi <?= $isVis ? 'bi-eye' : 'bi-eye-slash' ?>"></i>
-                  </button>
-                  <?php if (count($orderedSections) > 1): ?>
-                    <form method="POST" class="m-0" onsubmit="return confirm('Remove this section block?');">
-                      <input type="hidden" name="action" value="delete_section_block">
-                      <input type="hidden" name="instance_id" value="<?= htmlspecialchars($instId) ?>">
-                      <button type="submit" class="btn-delete-soft" title="Remove section block"><i class="bi bi-x-lg"></i></button>
-                    </form>
-                  <?php endif; ?>
-                </div>
-              </div>
-              <div class="card-body p-4">
+              <?php if ($secKey === 'usp_items'): ?>
                 <form method="POST" class="row g-2 mb-4">
                   <input type="hidden" name="action" value="add_usp">
                   <div class="col-md-3"><input type="text" name="title" class="form-control" placeholder="USP Title (e.g. 100% Genuine)" required></div>
@@ -1506,9 +1430,9 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
                     </div>
                   <?php endforeach; ?>
                 </div>
-              </div>
-            </section>
-          <?php endif; ?>
+              <?php endif; ?>
+            </div>
+          </section>
 
         <?php endforeach; ?>
       </div>
@@ -1516,7 +1440,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
   </div>
 </div>
 
-<!-- ADD SECTION MODAL (+ Add Section like Shopify Theme Editor) -->
+<!-- ADD SECTION MODAL -->
 <div class="modal fade" id="addSectionModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content rounded-4 border-0 shadow">
@@ -1542,7 +1466,7 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn-shopify"><i class="bi bi-plus-lg me-1"></i> Add to Page</button>
+          <button type="submit" class="btn-shopify"><i class="bi bi-plus-lg me-1"></i> Add to Dashboard</button>
         </div>
       </form>
     </div>
@@ -1588,8 +1512,35 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;');
 }
 
-async function toggleSectionVisibility(btn, instanceId) {
-  const card = btn.closest('section[data-instance-id]');
+function scrollToSection(event, targetId) {
+  event.preventDefault();
+  const targetEl = document.getElementById(targetId);
+  if (!targetEl) return;
+
+  document.querySelectorAll('#unifiedSidebarNav .sidebar-nav-item').forEach((item) => {
+    item.classList.remove('is-active');
+  });
+  const navRow = event.currentTarget.closest('.sidebar-nav-item');
+  if (navRow) navRow.classList.add('is-active');
+
+  targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  targetEl.classList.add('scroll-highlight');
+  setTimeout(() => targetEl.classList.remove('scroll-highlight'), 1400);
+}
+
+function updateVisibleCountStat() {
+  const allCards = document.querySelectorAll('#pageSectionsContainer > section[data-instance-id]');
+  const visibleCards = Array.from(allCards).filter(c => !c.classList.contains('section-hidden'));
+  const statEl = document.getElementById('visibleSectionCountStat');
+  if (statEl) {
+    statEl.textContent = `${visibleCards.length} / ${allCards.length}`;
+  }
+}
+
+async function toggleSectionVisibility(instanceId) {
+  const card = document.querySelector(`section[data-instance-id="${CSS.escape(instanceId)}"]`);
+  if (!card) return;
+
   const currentlyHidden = card.classList.contains('section-hidden');
   const nextVisible = currentlyHidden ? 1 : 0;
 
@@ -1608,19 +1559,41 @@ async function toggleSectionVisibility(btn, instanceId) {
     });
     const data = await res.json();
     if (data.ok) {
-      const icon = btn.querySelector('i');
-      const label = card.querySelector('.vis-status-label');
+      const cardEyeBtn = card.querySelector(`[data-card-eye="${CSS.escape(instanceId)}"]`);
+      const cardEyeIcon = cardEyeBtn ? cardEyeBtn.querySelector('i') : null;
+      const cardLabel = card.querySelector('.vis-status-label');
+
+      const navItem = document.querySelector(`[data-sidebar-instance="${CSS.escape(instanceId)}"]`);
+      const navEyeBtn = navItem ? navItem.querySelector('.sidebar-eye-btn') : null;
+      const navEyeIcon = navEyeBtn ? navEyeBtn.querySelector('i') : null;
+
       if (nextVisible === 1) {
         card.classList.remove('section-hidden');
-        btn.classList.remove('is-closed');
-        if (icon) icon.className = 'bi bi-eye';
-        if (label) label.textContent = 'Visible in App';
+        if (cardEyeBtn) cardEyeBtn.classList.remove('is-closed');
+        if (cardEyeIcon) cardEyeIcon.className = 'bi bi-eye';
+        if (cardLabel) cardLabel.textContent = 'Visible in App';
+
+        if (navItem) navItem.classList.remove('is-hidden-nav');
+        if (navEyeBtn) {
+          navEyeBtn.classList.remove('is-closed');
+          navEyeBtn.title = 'Visible in App (Click to Hide)';
+        }
+        if (navEyeIcon) navEyeIcon.className = 'bi bi-eye';
       } else {
         card.classList.add('section-hidden');
-        btn.classList.add('is-closed');
-        if (icon) icon.className = 'bi bi-eye-slash';
-        if (label) label.textContent = 'Hidden in App';
+        if (cardEyeBtn) cardEyeBtn.classList.add('is-closed');
+        if (cardEyeIcon) cardEyeIcon.className = 'bi bi-eye-slash';
+        if (cardLabel) cardLabel.textContent = 'Hidden in App';
+
+        if (navItem) navItem.classList.add('is-hidden-nav');
+        if (navEyeBtn) {
+          navEyeBtn.classList.add('is-closed');
+          navEyeBtn.title = 'Hidden in App (Click to Show)';
+        }
+        if (navEyeIcon) navEyeIcon.className = 'bi bi-eye-slash';
       }
+
+      updateVisibleCountStat();
       setBadge('bg-success-subtle text-success border border-success-subtle', '<i class="bi bi-check-circle"></i> Visibility Updated');
     }
   } catch (err) {
