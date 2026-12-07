@@ -62,6 +62,16 @@ $sectionIcons = [
     'usp_items' => 'bi-shield-check',
 ];
 
+$supportedFonts = [
+    'Poppins' => 'Poppins',
+    'Inter' => 'Inter',
+    'Roboto' => 'Roboto',
+    'Montserrat' => 'Montserrat',
+    'Lato' => 'Lato',
+    'Nunito' => 'Nunito',
+    'System' => 'System Default',
+];
+
 $defaultSections = [
     ['instance_id' => 'sec_banners_1', 'section_key' => 'banners', 'section_label' => 'Home Screen Banners', 'is_visible' => 1, 'sort_order' => 1],
     ['instance_id' => 'sec_curated_1', 'section_key' => 'curated_sections', 'section_label' => 'Curated Shopify Collections', 'is_visible' => 1, 'sort_order' => 2],
@@ -252,6 +262,21 @@ $toastType = 'success';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
+    if ($action === 'save_app_font') {
+        $chosenFont = trim($_POST['font_family'] ?? 'Poppins');
+        if (!array_key_exists($chosenFont, $supportedFonts)) {
+            $chosenFont = 'Poppins';
+        }
+        try {
+            $stmt = $pdo->prepare("UPDATE app_config SET font_family = :f WHERE id = 1");
+            $stmt->execute([':f' => $chosenFont]);
+            $toast = 'App font family updated to "' . $chosenFont . '"!';
+        } catch (Throwable $e) {
+            $toast = 'Could not update font: ' . $e->getMessage();
+            $toastType = 'danger';
+        }
+    }
+
     if ($action === 'commit_all_changes_form') {
         $sections = json_decode($_POST['sections_json'] ?? '[]', true);
         $itemOrders = json_decode($_POST['item_orders_json'] ?? '{}', true);
@@ -407,6 +432,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
+$currentFont = 'Poppins';
+try {
+    $fRow = $pdo->query("SELECT font_family FROM app_config WHERE id = 1")->fetch();
+    if (!empty($fRow['font_family'])) {
+        $currentFont = (string)$fRow['font_family'];
+    }
+} catch (Throwable $e) {}
 
 try {
     $orderedSections = $pdo->query("SELECT * FROM page_sections ORDER BY sort_order ASC, id ASC")->fetchAll();
@@ -1024,16 +1057,38 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         </div>
       </div>
 
-      <!-- COLLECTION & PRODUCT PAGE DROPDOWN BUILDER -->
+      <!-- APP FONT FAMILY & COLLECTION / PRODUCT DROPDOWN BUILDER -->
       <section id="sec-page-dropdown" class="dash-card">
         <div class="dash-card-header">
           <div class="d-flex align-items-center gap-2">
             <span class="section-title-badge"><i class="bi bi-ui-checks-grid"></i></span>
-            <div class="fw-bold">Collection Page & Product Page Layout Rules</div>
+            <div class="fw-bold">App Font Family & Page Layout Rules</div>
           </div>
-          <span class="meta-chip">Dropdown Target Selector</span>
+          <span class="meta-chip">Active Font: <?= htmlspecialchars($currentFont) ?></span>
         </div>
         <div class="card-body p-4">
+          <form method="POST" action="index.php#sec-page-dropdown" class="row g-3 align-items-end mb-4 pb-4 border-bottom">
+            <input type="hidden" name="action" value="save_app_font">
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold">App Font Family (Entire Flutter App)</label>
+              <select name="font_family" class="form-select">
+                <?php foreach ($supportedFonts as $fKey => $fLabel): ?>
+                  <option value="<?= htmlspecialchars($fKey) ?>" <?= $currentFont === $fKey ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($fLabel) ?>
+                  </option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <button type="submit" class="btn btn-shopify w-100">
+                <i class="bi bi-type me-1"></i> Apply Font to App
+              </button>
+            </div>
+            <div class="col-md-4">
+              <small class="text-muted">Changes font family across all screens in the app.</small>
+            </div>
+          </form>
+
           <form method="GET" action="index.php#sec-page-dropdown" class="row g-3 mb-4">
             <div class="col-md-4">
               <label class="form-label small fw-semibold">Page Type</label>

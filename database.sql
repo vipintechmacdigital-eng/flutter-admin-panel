@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS app_config (
     maintenance_message VARCHAR(255) NOT NULL DEFAULT 'App is under maintenance. Please check back soon.',
     min_app_version VARCHAR(20) NOT NULL DEFAULT '1.0.0',
     announcement_text VARCHAR(255) NOT NULL DEFAULT 'Free shipping on orders above Rs 999!',
+    font_family VARCHAR(60) NOT NULL DEFAULT 'Poppins',
     popup_enabled TINYINT(1) NOT NULL DEFAULT 0,
     popup_title VARCHAR(150) NOT NULL DEFAULT 'Special Offer!',
     popup_image_url TEXT,

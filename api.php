@@ -7,58 +7,54 @@ $envPath = __DIR__ . '/.env';
 if (file_exists($envPath)) {
     $lines = file($envPath);
     if (is_array($lines)) {
-        foreach ($lines as $rawLine) {
+        foreach ($lines as$rawLine) {
             $line = trim($rawLine);
             if ($line === '' || $line[0] === '#' || strpos($line, '=') === false) {
                 continue;
             }
-            $parts = explode('=', $line, 2);
+            $parts = explode('=',$line, 2);
             $k = trim($parts[0]);
             $v = trim($parts[1], " \t\n\r\0\x0B\"'");
-            $_ENV[$k] = $v;
+            $_ENV[$k] =$v;
         }
     }
 }
 
-function envVal($key, $default = '') {
+function envVal($key,$default = '') {
     if (isset($_ENV[$key]) && $_ENV[$key] !== '') {
         return $_ENV[$key];
     }
     $g = getenv($key);
-    if ($g !== false && $g !== '') {
+    if ($g !== false &&$g !== '') {
         return $g;
     }
     return $default;
 }
 
-$expectedKey = envVal('API_SECRET_KEY');
-$providedKey = '';
+$expectedKey = envVal('API_SECRET_KEY');$providedKey = '';
 if (isset($_SERVER['HTTP_X_API_KEY'])) {
-    $providedKey = $_SERVER['HTTP_X_API_KEY'];
+    $providedKey =$_SERVER['HTTP_X_API_KEY'];
 } elseif (isset($_GET['key'])) {
-    $providedKey = $_GET['key'];
+    $providedKey =$_GET['key'];
 }
 
-if ($expectedKey === '' || !hash_equals($expectedKey, $providedKey)) {
+if ($expectedKey === '' || !hash_equals($expectedKey,$providedKey)) {
     http_response_code(401);
     echo json_encode(['success' => false, 'status' => false, 'error' => 'Unauthorized']);
     exit;
 }
 
-$dbHost = envVal('DB_HOST');
-$dbName = envVal('DB_NAME');
-$dbUser = envVal('DB_USER');
-$dbPass = envVal('DB_PASS');
+$dbHost = envVal('DB_HOST');$dbName = envVal('DB_NAME');
+$dbUser = envVal('DB_USER');$dbPass = envVal('DB_PASS');
 
 try {
-    $dsn = 'mysql:host=' . $dbHost . ';dbname=' . $dbName . ';charset=utf8mb4';
-    $pdo = new PDO($dsn, $dbUser, $dbPass, [
+    $dsn = 'mysql:host=' . $dbHost . ';dbname=' .$dbName . ';charset=utf8mb4';
+    $pdo = new PDO($dsn, $dbUser,$dbPass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
 
-    $cfgStmt = $pdo->query('SELECT * FROM app_config WHERE id = 1');
-    $cfg = $cfgStmt ? ($cfgStmt->fetch() ?: []) : [];
+    $cfgStmt = $pdo->query('SELECT * FROM app_config WHERE id = 1');$cfg = $cfgStmt ? ($cfgStmt->fetch() ?: []) : [];
 
     $safeQuery = function ($sql) use ($pdo) {
         try {
@@ -69,9 +65,9 @@ try {
         }
     };
 
-    $visibleSections = $safeQuery('SELECT instance_id, section_key, section_label, is_visible, sort_order FROM page_sections WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
+    $visibleSections =$safeQuery('SELECT instance_id, section_key, section_label, is_visible, sort_order FROM page_sections WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC');
     if (empty($visibleSections)) {
-        $visibleSections = $safeQuery('SELECT section_key, section_label, sort_order FROM page_sections ORDER BY sort_order ASC, id ASC');
+        $visibleSections =$safeQuery('SELECT section_key, section_label, sort_order FROM page_sections ORDER BY sort_order ASC, id ASC');
     }
 
     echo json_encode([
@@ -79,14 +75,15 @@ try {
         'status' => true,
         'config' => [
             'maintenance_mode' => !empty($cfg['maintenance_mode']),
-            'maintenance_message' => isset($cfg['maintenance_message']) ? $cfg['maintenance_message'] : 'App is under maintenance. Please check back soon.',
-            'min_app_version' => isset($cfg['min_app_version']) ? $cfg['min_app_version'] : '1.0.0',
-            'announcement_text' => isset($cfg['announcement_text']) ? $cfg['announcement_text'] : '',
+            'maintenance_message' => isset($cfg['maintenance_message']) ?$cfg['maintenance_message'] : 'App is under maintenance. Please check back soon.',
+            'min_app_version' => isset($cfg['min_app_version']) ?$cfg['min_app_version'] : '1.0.0',
+            'announcement_text' => isset($cfg['announcement_text']) ?$cfg['announcement_text'] : '',
+            'font_family' => !empty($cfg['font_family']) ?$cfg['font_family'] : 'Poppins',
             'popup' => [
                 'enabled' => !empty($cfg['popup_enabled']),
-                'title' => isset($cfg['popup_title']) ? $cfg['popup_title'] : '',
-                'image_url' => isset($cfg['popup_image_url']) ? $cfg['popup_image_url'] : '',
-                'action_url' => isset($cfg['popup_action_url']) ? $cfg['popup_action_url'] : '',
+                'title' => isset($cfg['popup_title']) ?$cfg['popup_title'] : '',
+                'image_url' => isset($cfg['popup_image_url']) ?$cfg['popup_image_url'] : '',
+                'action_url' => isset($cfg['popup_action_url']) ?$cfg['popup_action_url'] : '',
             ],
         ],
         'section_order' => $visibleSections,
