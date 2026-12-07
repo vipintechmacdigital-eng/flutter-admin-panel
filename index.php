@@ -980,6 +980,25 @@ $apiKeyPreview = urlencode(envVal('API_SECRET_KEY'));
         <?php endforeach; ?>
       </div>
 
+      <div class="border-top pt-3 px-1 mb-3">
+        <label class="form-label small fw-semibold text-light mb-1">
+          <i class="bi bi-type me-1 text-accent"></i> App Font Family
+        </label>
+        <form method="POST" action="index.php" class="d-grid gap-2">
+          <input type="hidden" name="action" value="save_app_font">
+          <select name="font_family" class="form-select form-select-sm bg-dark text-light border-secondary">
+            <?php foreach ($supportedFonts as $fKey => $fLabel): ?>
+              <option value="<?= htmlspecialchars($fKey) ?>" <?= $currentFont === $fKey ? 'selected' : '' ?>>
+                <?= htmlspecialchars($fLabel) ?>
+              </option>
+            <?php endforeach; ?>
+          </select>
+          <button type="submit" class="btn btn-sm btn-shopify">
+            <i class="bi bi-check2 me-1"></i> Apply Font Family
+          </button>
+        </form>
+      </div>
+
       <div class="border-top pt-3 px-1 d-grid gap-2">
         <button type="button" class="btn btn-sm btn-shopify" data-bs-toggle="modal" data-bs-target="#addSectionModal">
           <i class="bi bi-plus-circle"></i> Add Section
